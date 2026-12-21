@@ -151,3 +151,54 @@ describe("dashboard", () => {
     expect(d.productivity.score).not.toBeNull();
   });
 });
+
+import { createProject, updateProject, moveProject, deleteProject, restoreProject, getProject, getProjectActivity } from "./projects";
+import { listTasks as listTasksView } from "./tasks";
+import { buildPlan, applyPlan } from "./planner";
+
+describe("projets", () => {
+  it("crée, modifie, déplace dans le Kanban, supprime et restaure", async () => {
+    const p = await createProject(ctx, { name: "Compétition HAKI", category: "entrepreneurial", startDate: "2026-12-01", dueDate: "2027-02-15" });
+    await expect(createProject(ctx, { name: "x", startDate: "2027-01-02", dueDate: "2027-01-01" })).rejects.toThrow(/après/);
+    await updateProject(ctx, p.id, { priority: "urgent" });
+    await moveProject(ctx, p.id, "in_progress", 0);
+    const moved = await getProject(ctx, p.id);
+    expect(moved.status).toBe("in_progress");
+    expect(moved.position).toBe(0);
+    await deleteProject(ctx, p.id);
+    await expect(getProject(ctx, p.id)).rejects.toThrow(/introuvable/);
+    await restoreProject(ctx, p.id);
+    const log = await getProjectActivity(ctx, p.id);
+    expect(log.map((l) => l.action)).toEqual(expect.arrayContaining(["create", "update", "delete", "restore"]));
+    await expect(updateProject(other, p.id, { name: "pirate" })).rejects.toThrow(/introuvable/);
+  });
+});
+
+describe("vues des tâches", () => {
+  it("filtre par vue, recherche et projet", async () => {
+    await createTask(ctx, { title: "Vue retard", dueDate: "2026-12-10" });
+    await createTask(ctx, { title: "Vue semaine", scheduledDate: "2026-12-24" });
+    await createTask(ctx, { title: "Vue sans date" });
+    const today = { today: TODAY };
+    expect((await listTasksView(ctx, { ...today, view: "overdue" })).map((t) => t.title)).toContain("Vue retard");
+    expect((await listTasksView(ctx, { ...today, view: "week" })).map((t) => t.title)).toContain("Vue semaine");
+    expect((await listTasksView(ctx, { ...today, view: "nodate" })).map((t) => t.title)).toContain("Vue sans date");
+    expect((await listTasksView(ctx, { ...today, view: "upcoming" })).map((t) => t.title)).not.toContain("Vue retard");
+    expect((await listTasksView(ctx, { q: "SEMAINE" })).map((t) => t.title)).toEqual(["Vue semaine"]);
+    expect((await listTasksView(ctx, { q: "100%" }))).toEqual([]);
+  });
+});
+
+describe("planificateur", () => {
+  it("propose un plan sans rien modifier, puis l'applique", async () => {
+    const plan = await buildPlan(ctx, { today: TODAY, days: 7 });
+    const assignments = plan.days.flatMap((d) => d.tasks.map((t) => ({ taskId: t.id, date: d.date })));
+    expect(assignments.length).toBeGreaterThan(0);
+    const before = await listTasksView(ctx, { today: TODAY, view: "nodate" });
+    expect(before.length).toBeGreaterThan(0);
+    await applyPlan(ctx, assignments);
+    const planned = new Set(assignments.map((a) => a.taskId));
+    const after = await listTasksView(ctx, { today: TODAY, view: "nodate" });
+    expect(after.filter((t) => planned.has(t.id))).toHaveLength(0);
+  });
+});

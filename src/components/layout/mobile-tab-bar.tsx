@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { mainNav } from "@/config/navigation";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,18 @@ import { cn } from "@/lib/utils";
 const TABS = ["/dashboard", "/tasks", "/calendar", "/projects", "/assistant"];
 
 export function MobileTabBar() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<Tabs pathname="" />}>
+      <ActiveTabs />
+    </Suspense>
+  );
+}
+
+function ActiveTabs() {
+  return <Tabs pathname={usePathname()} />;
+}
+
+function Tabs({ pathname }: { pathname: string }) {
   const items = mainNav.filter((n) => TABS.includes(n.href)).sort((a, b) => TABS.indexOf(a.href) - TABS.indexOf(b.href));
   return (
     <nav

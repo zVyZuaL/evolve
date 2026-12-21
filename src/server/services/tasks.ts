@@ -1,9 +1,10 @@
-import { and, asc, eq, getTableColumns, isNull, sql, inArray, ne } from "drizzle-orm";
-import { tasks, projects } from "../db/schema";
+import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { activityLog, tasks, projects } from "../db/schema";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { NotFoundError, type Ctx } from "../context";
 import { logActivity } from "./activity";
 import { taskCreateSchema, taskUpdateSchema, type TaskCreateInput, type TaskUpdateInput, dateStr } from "../validation";
-import { dayIn } from "@/lib/dates";
+import { addDays, dayIn, startOfWeek } from "@/lib/dates";
 import { nextOccurrence } from "@/lib/recurrence";
 
 export type Task = typeof tasks.$inferSelect;
@@ -169,23 +170,107 @@ export async function setFocus(ctx: Ctx, id: string, focused: boolean, day = day
   await logActivity(ctx, "task", id, "update", { focus: focused ? day : null });
 }
 
+export type TaskView = "all" | "today" | "week" | "overdue" | "upcoming" | "nodate" | "done";
+
 export type TaskFilters = {
   status?: Task["status"][];
   projectId?: string;
+  /** "none" = tâches sans projet */
+  project?: string | "none";
   priority?: Task["priority"][];
+  category?: string;
+  q?: string;
+  view?: TaskView;
+  today?: string;
+  weekStartsOn?: number;
+  limit?: number;
 };
 
+/**
+ * Liste filtrée des tâches. Les vues :
+ * - today : à faire aujourd'hui (planifiées, dues ou en retard)
+ * - week : planifiées ou dues dans la semaine en cours
+ * - overdue : échéance dépassée
+ * - upcoming : planifiées ou dues après aujourd'hui
+ * - nodate : ni échéance ni planification
+ * - done : terminées (les plus récentes d'abord)
+ */
 export async function listTasks(ctx: Ctx, f: TaskFilters = {}): Promise<TaskWithProject[]> {
+  const today = f.today ?? dayIn(ctx.tz);
   const where = [eq(tasks.userId, ctx.userId), isNull(tasks.deletedAt)];
+  const openOnly = inArray(tasks.status, ["todo", "in_progress"]);
+  const plannedOrDue = (cmp: (c: AnyPgColumn) => SQL | undefined) =>
+    or(cmp(tasks.scheduledDate), cmp(tasks.dueDate));
+  switch (f.view) {
+    case "today":
+      where.push(openOnly, plannedOrDue((c) => lte(c, today))!);
+      break;
+    case "week": {
+      const start = startOfWeek(today, f.weekStartsOn ?? 1);
+      const end = addDays(start, 6);
+      where.push(openOnly, plannedOrDue((c) => and(gte(c, start), lte(c, end)))!);
+      break;
+    }
+    case "overdue":
+      where.push(openOnly, lt(tasks.dueDate, today));
+      break;
+    case "upcoming":
+      where.push(openOnly, plannedOrDue((c) => gt(c, today))!);
+      break;
+    case "nodate":
+      where.push(openOnly, isNull(tasks.dueDate), isNull(tasks.scheduledDate));
+      break;
+    case "done":
+      where.push(eq(tasks.status, "done"));
+      break;
+  }
   if (f.status?.length) where.push(inArray(tasks.status, f.status));
   if (f.priority?.length) where.push(inArray(tasks.priority, f.priority));
   if (f.projectId) where.push(eq(tasks.projectId, f.projectId));
-  return ctx.db
+  if (f.project === "none") where.push(isNull(tasks.projectId));
+  else if (f.project) where.push(eq(tasks.projectId, f.project));
+  if (f.category) where.push(eq(tasks.category, f.category));
+  if (f.q?.trim()) {
+    const like = `%${f.q.trim().replace(/[%_\\]/g, (m) => "\\" + m)}%`;
+    where.push(or(ilike(tasks.title, like), ilike(tasks.description, like))!);
+  }
+  const order: SQL[] =
+    f.view === "done"
+      ? [sql`${tasks.completedAt} desc`]
+      : f.view === "today" || f.view === "overdue"
+        ? [priorityOrder, sql`${tasks.dueDate} asc nulls last`, sql`${tasks.createdAt} asc`]
+        : [
+            sql`case when ${tasks.status} in ('done','cancelled') then 1 else 0 end`,
+            sql`coalesce(${tasks.scheduledDate}, ${tasks.dueDate}) asc nulls last`,
+            priorityOrder,
+            sql`${tasks.createdAt} asc`,
+          ];
+  const q = ctx.db
     .select({ ...taskColumns, projectName: projects.name, projectColor: projects.color })
     .from(tasks)
     .leftJoin(projects, eq(projects.id, tasks.projectId))
     .where(and(...where))
-    .orderBy(priorityOrder, sql`${tasks.dueDate} asc nulls last`, asc(tasks.createdAt));
+    .orderBy(...order);
+  return f.limit ? q.limit(f.limit) : q;
+}
+
+/** Catégories déjà utilisées, pour les suggestions de saisie et les filtres. */
+export async function listTaskCategories(ctx: Ctx): Promise<string[]> {
+  const rows = await ctx.db
+    .selectDistinct({ c: tasks.category })
+    .from(tasks)
+    .where(and(eq(tasks.userId, ctx.userId), isNull(tasks.deletedAt), isNotNull(tasks.category)));
+  return rows.map((r) => r.c!).sort((a, b) => a.localeCompare(b, "fr"));
+}
+
+export async function getTaskActivity(ctx: Ctx, id: string) {
+  await getTask(ctx, id);
+  return ctx.db
+    .select()
+    .from(activityLog)
+    .where(and(eq(activityLog.userId, ctx.userId), eq(activityLog.entityType, "task"), eq(activityLog.entityId, id)))
+    .orderBy(desc(activityLog.createdAt))
+    .limit(50);
 }
 
 /** Tri par priorité : urgente > haute > moyenne > basse */

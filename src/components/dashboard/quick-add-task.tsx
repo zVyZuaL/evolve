@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CalendarDays, Flag, FolderKanban, Loader2, Plus, Timer } from "lucide-react";
-import { createTaskAction } from "@/app/(app)/dashboard/actions";
+import { createTaskAction } from "@/app/actions/tasks";
 import { PRIORITY, type PriorityKey } from "@/config/labels";
 import { addDays, formatMinutes } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -23,11 +23,22 @@ function Field({ icon: Icon, children }: { icon: typeof Flag; children: React.Re
 }
 
 /** Ajout rapide : Entrée pour créer. Le jour choisi est conservé, les autres options sont réinitialisées. */
-export function QuickAddTask({ projects, today }: { projects: ProjectOption[]; today: string }) {
+export function QuickAddTask({
+  projects,
+  today,
+  defaultWhen = "today",
+  projectId: fixedProject,
+}: {
+  projects: ProjectOption[];
+  today: string;
+  defaultWhen?: "today" | "tomorrow" | "none";
+  /** Projet imposé (fiche projet) : le sélecteur est masqué */
+  projectId?: string;
+}) {
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<PriorityKey>("medium");
-  const [projectId, setProjectId] = useState("");
-  const [when, setWhen] = useState<"today" | "tomorrow" | "none">("today");
+  const [projectId, setProjectId] = useState(fixedProject ?? "");
+  const [when, setWhen] = useState<"today" | "tomorrow" | "none">(defaultWhen);
   const [estimate, setEstimate] = useState("");
   const [pending, start] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,7 +57,7 @@ export function QuickAddTask({ projects, today }: { projects: ProjectOption[]; t
       if (!r.ok) return void toast.error(r.error);
       setTitle("");
       setPriority("medium");
-      setProjectId("");
+      setProjectId(fixedProject ?? "");
       setEstimate("");
       inputRef.current?.focus();
     });
@@ -82,6 +93,7 @@ export function QuickAddTask({ projects, today }: { projects: ProjectOption[]; t
             ))}
           </select>
         </Field>
+        {!fixedProject && (
         <Field icon={FolderKanban}>
           <select aria-label="Projet" value={projectId} onChange={(e) => setProjectId(e.target.value)} className={cn(selectCls, "max-w-44")}>
             <option value="">Sans projet</option>
@@ -90,6 +102,7 @@ export function QuickAddTask({ projects, today }: { projects: ProjectOption[]; t
             ))}
           </select>
         </Field>
+        )}
         <Field icon={Timer}>
           <select aria-label="Durée estimée" value={estimate} onChange={(e) => setEstimate(e.target.value)} className={selectCls}>
             <option value="">Durée</option>

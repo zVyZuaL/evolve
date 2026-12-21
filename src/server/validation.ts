@@ -33,3 +33,34 @@ export const noteCreateSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
 });
 export type NoteCreateInput = z.input<typeof noteCreateSchema>;
+
+export const projectCreateSchema = z
+  .object({
+    name: z.string().trim().min(1, "Le nom est obligatoire").max(200),
+    description: z.string().max(20_000).nullish(),
+    category: projectCategoryEnum.default("personal"),
+    objective: z.string().max(2_000).nullish(),
+    startDate: dateStr.nullish(),
+    dueDate: dateStr.nullish(),
+    priority: priorityEnum.default("medium"),
+    status: projectStatusEnum.default("todo"),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Couleur invalide").nullish(),
+  })
+  .refine((p) => !p.startDate || !p.dueDate || p.startDate <= p.dueDate, {
+    message: "L'échéance doit être après la date de début",
+    path: ["dueDate"],
+  });
+export type ProjectCreateInput = z.input<typeof projectCreateSchema>;
+
+export const projectUpdateSchema = z.object({
+  name: z.string().trim().min(1, "Le nom est obligatoire").max(200).optional(),
+  description: z.string().max(20_000).nullish(),
+  category: projectCategoryEnum.optional(),
+  objective: z.string().max(2_000).nullish(),
+  startDate: dateStr.nullish(),
+  dueDate: dateStr.nullish(),
+  priority: priorityEnum.optional(),
+  status: projectStatusEnum.optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Couleur invalide").nullish(),
+});
+export type ProjectUpdateInput = z.input<typeof projectUpdateSchema>;

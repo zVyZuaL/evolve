@@ -7,7 +7,7 @@ import type { Note } from "@/server/services/notes";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { createQuickNoteAction, deleteNoteAction, restoreNoteAction } from "@/app/(app)/dashboard/actions";
+import { createQuickNoteAction, deleteNoteAction, restoreNoteAction } from "@/app/actions/notes";
 
 export function QuickNotesCard({ notes }: { notes: Note[] }) {
   const [value, setValue] = useState("");

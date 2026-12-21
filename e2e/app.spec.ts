@@ -76,7 +76,8 @@ test("inscription, données de départ et Dashboard complet", async ({ page }) =
   // Reporter à demain : la tâche quitte la liste du jour
   const row = page.locator("div.group", { hasText: "Relire le chapitre 2" }).first();
   await row.hover();
-  await row.getByRole("button", { name: "Reporter à demain" }).click();
+  await row.getByRole("button", { name: "Planifier" }).click();
+  await page.getByRole("menuitem", { name: /Demain/ }).click();
   await expect(page.getByRole("region", { name: "Aujourd'hui" }).getByText("Relire le chapitre 2", { exact: true })).toHaveCount(0);
 
   // Supprimer puis annuler

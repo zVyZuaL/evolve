@@ -6,7 +6,7 @@ import { BookOpen, Camera, Check, Circle, Dumbbell, Flame, GraduationCap, Langua
 import type { HabitToday } from "@/server/services/habits";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { setHabitDoneAction } from "@/app/(app)/dashboard/actions";
+import { setHabitDoneAction } from "@/app/actions/habits";
 
 export const HABIT_ICONS: Record<string, LucideIcon> = {
   dumbbell: Dumbbell,

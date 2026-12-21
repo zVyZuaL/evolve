@@ -6,7 +6,7 @@ import type { TaskWithProject } from "@/server/services/tasks";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMinutes } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { TaskRow } from "./task-row";
+import { TaskRow } from "@/components/tasks/task-row";
 import { QuickAddTask } from "./quick-add-task";
 
 export function TodayTasksCard({

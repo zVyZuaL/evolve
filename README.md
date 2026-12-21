@@ -64,8 +64,8 @@ Règles : l'interface, l'API et (plus tard) l'assistant IA passent tous par `ser
 1. ✅ Architecture technique
 2. ✅ Design général (design system, navigation, responsive)
 3. ✅ Dashboard (+ base de données, authentification, API v1)
-4. ⏳ Projects et Tasks
-5. Goals et Calendar
+4. ✅ Projects et Tasks (Kanban, liste, calendrier, chronologie, planification intelligente)
+5. ⏳ Goals et Calendar
 6. Notes
 7. Assistant IA
 8. Tests complets

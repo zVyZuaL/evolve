@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen, Search, Plus } from "lucide-react";
 import { mainNav, secondaryNav, type NavItem } from "@/config/navigation";
@@ -20,8 +21,22 @@ export function Logo({ collapsed }: { collapsed?: boolean }) {
   );
 }
 
-function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
+/** Le chemin courant n'est connu qu'à la requête : la navigation s'affiche d'abord sans état actif. */
+function NavLinks({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
+  const fallback = items.map((item) => <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} pathname="" />);
+  return (
+    <Suspense fallback={fallback}>
+      <ActiveNavLinks items={items} collapsed={collapsed} onNavigate={onNavigate} />
+    </Suspense>
+  );
+}
+
+function ActiveNavLinks({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  return items.map((item) => <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} pathname={pathname} />);
+}
+
+function NavLink({ item, collapsed, onNavigate, pathname }: { item: NavItem; collapsed: boolean; onNavigate?: () => void; pathname: string }) {
   const active = pathname === item.href || pathname.startsWith(item.href + "/");
   const Icon = item.icon;
   const link = (
@@ -101,15 +116,11 @@ export function SidebarContent({
       </button>
 
       <nav className="flex flex-1 flex-col gap-0.5" aria-label="Navigation principale">
-        {mainNav.map((item) => (
-          <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
-        ))}
+        <NavLinks items={mainNav} collapsed={collapsed} onNavigate={onNavigate} />
       </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-border pt-3">
-        {secondaryNav.map((item) => (
-          <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
-        ))}
+        <NavLinks items={secondaryNav} collapsed={collapsed} onNavigate={onNavigate} />
         <UserMenu collapsed={collapsed} />
       </div>
     </div>

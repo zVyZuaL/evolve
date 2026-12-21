@@ -9,8 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PRIORITY } from "@/config/labels";
 import { relativeDay } from "@/lib/dates";
-import { setFocusAction } from "@/app/(app)/dashboard/actions";
-import { TaskRow } from "./task-row";
+import { setFocusAction } from "@/app/actions/tasks";
+import { TaskRow } from "@/components/tasks/task-row";
 
 export function FocusCard({ focus, suggestions, today }: { focus: TaskWithProject[]; suggestions: TaskWithProject[]; today: string }) {
   const [pending, start] = useTransition();

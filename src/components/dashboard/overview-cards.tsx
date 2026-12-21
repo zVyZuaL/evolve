@@ -131,10 +131,10 @@ export function ProjectsCard({ projects }: { projects: DashboardData["projects"]
         </CardTitle>
         <CardLink href="/projects" label="Tous" />
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="flex flex-col gap-1.5">
         {projects.length === 0 && <p className="py-4 text-center text-[13px] text-fg-subtle">Aucun projet actif.</p>}
         {projects.map((p) => (
-          <div key={p.id}>
+          <Link key={p.id} href={`/projects/${p.id}`} className="-mx-2 rounded-lg px-2 py-1 transition-colors hover:bg-surface-hover">
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="size-2 shrink-0 rounded-full" style={{ background: p.color ?? "var(--fg-subtle)" }} />
@@ -146,7 +146,7 @@ export function ProjectsCard({ projects }: { projects: DashboardData["projects"]
               </span>
             </div>
             <Progress value={p.progress} tone={p.progress === 100 ? "success" : "accent"} />
-          </div>
+          </Link>
         ))}
       </CardContent>
     </Card>
