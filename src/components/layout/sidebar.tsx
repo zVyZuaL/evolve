@@ -7,6 +7,7 @@ import { mainNav, secondaryNav, type NavItem } from "@/config/navigation";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { UserMenu } from "./user-menu";
 
 export function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
@@ -109,10 +110,7 @@ export function SidebarContent({
         {secondaryNav.map((item) => (
           <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
         ))}
-        <div className={cn("mt-2 flex items-center gap-2.5 rounded-lg px-2.5 py-1.5", collapsed && "justify-center px-0")}>
-          <div className="flex size-6 items-center justify-center rounded-full bg-surface-active text-[11px] font-semibold text-fg-muted">L</div>
-          {!collapsed && <span className="truncate text-[13px] text-fg-muted">Lukas</span>}
-        </div>
+        <UserMenu collapsed={collapsed} />
       </div>
     </div>
   );

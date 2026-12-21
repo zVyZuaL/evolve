@@ -70,6 +70,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         pendingG.current = window.setTimeout(() => (pendingG.current = null), 1200);
       } else if (e.key === "[") {
         toggleCollapsed();
+      } else if (key === "N") {
+        // Les pages déjà visitées restent montées (masquées) : on cible le champ visible
+        const input = Array.from(document.querySelectorAll<HTMLInputElement>("[data-quick-add]")).find(
+          (el) => el.offsetParent !== null,
+        );
+        if (input) {
+          e.preventDefault();
+          input.focus();
+        }
       } else if (e.key === "?") {
         setShortcutsOpen(true);
       }

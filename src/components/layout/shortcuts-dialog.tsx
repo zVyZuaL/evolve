@@ -7,6 +7,7 @@ import { Kbd } from "@/components/ui/kbd";
 
 const general = [
   { keys: ["⌘", "K"], label: "Palette de commandes / recherche" },
+  { keys: ["N"], label: "Nouvelle tâche (Dashboard)" },
   { keys: ["["], label: "Replier / déplier la barre latérale" },
   { keys: ["?"], label: "Afficher les raccourcis" },
 ];
