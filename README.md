@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EVOLVE
 
-## Getting Started
+Ton système d'exploitation personnel : projets, tâches, objectifs, habitudes, calendrier, notes et assistant IA dans une seule interface.
 
-First, run the development server:
+## Stack
+
+- Next.js (App Router) + TypeScript
+- Tailwind CSS v4, composants maison inspirés de shadcn/ui (Radix), icônes Lucide, cmdk
+- PostgreSQL (Neon) + Drizzle ORM *(étape 3)*
+- Better Auth, email + Google *(étape 3)*
+- API REST `/api/v1` (Hono + Zod) partageant les services métier de l'interface
+- Claude (Anthropic) avec tool use et propositions validées par l'utilisateur *(étape 7)*
+- Vitest + Playwright
+
+## Démarrer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Raccourcis
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Raccourci | Action |
+| --- | --- |
+| `⌘K` / `Ctrl+K` | Palette de commandes |
+| `G` puis `D/P/T/G/C/N/A/S` | Aller à un espace |
+| `[` | Replier la barre latérale |
+| `?` | Liste des raccourcis |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Avancement
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. ✅ Architecture technique
+2. ✅ Design général (design system, navigation, responsive)
+3. ⏳ Dashboard (+ base de données et authentification)
+4. Projects et Tasks
+5. Goals et Calendar
+6. Notes
+7. Assistant IA
+8. Tests complets
+9. Optimisation mobile
