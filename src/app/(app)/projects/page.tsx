@@ -13,6 +13,8 @@ import { ProjectKanban } from "@/components/projects/project-kanban";
 import { ProjectList } from "@/components/projects/project-list";
 import { ProjectCalendar } from "@/components/projects/project-calendar";
 import { ProjectTimeline } from "@/components/projects/project-timeline";
+import { ProjectPortfolio } from "@/components/projects/project-portfolio";
+import { getPortfolio } from "@/server/services/pilotage";
 import { PROJECT_CATEGORY } from "@/config/labels";
 
 export const metadata = { title: "Projects" };
@@ -44,7 +46,7 @@ async function ProjectsContent({ searchParams }: { searchParams: SP }) {
   const ctx = await getCtx();
   const today = dayIn(ctx.tz);
   const viewParam = one(sp.view) as ProjectView | undefined;
-  const view: ProjectView = viewParam && ["kanban", "list", "calendar", "timeline"].includes(viewParam) ? viewParam : "kanban";
+  const view: ProjectView = viewParam && ["kanban", "list", "calendar", "timeline", "portfolio"].includes(viewParam) ? viewParam : "kanban";
   const categoryParam = one(sp.category) as Project["category"] | undefined;
   const category = categoryParam && categoryParam in PROJECT_CATEGORY ? categoryParam : undefined;
   const monthParam = one(sp.month);
@@ -69,6 +71,8 @@ async function ProjectsContent({ searchParams }: { searchParams: SP }) {
         <ProjectList projects={projects} today={today} />
       ) : view === "calendar" ? (
         <ProjectCalendar projects={projects} tasks={tasks} month={month} today={today} hrefFor={hrefFor} />
+      ) : view === "portfolio" ? (
+        <ProjectPortfolio projects={await getPortfolio(ctx, { category, today })} today={today} />
       ) : (
         <ProjectTimeline projects={projects.filter((p) => p.status !== "done")} today={today} />
       )}

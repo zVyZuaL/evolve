@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
-import { activityLog, tasks, projects } from "../db/schema";
+import { activityLog, milestones, tasks, projects } from "../db/schema";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { NotFoundError, type Ctx } from "../context";
 import { logActivity } from "./activity";
 import { taskCreateSchema, taskUpdateSchema, type TaskCreateInput, type TaskUpdateInput, dateStr } from "../validation";
-import { addDays, dayIn, startOfWeek } from "@/lib/dates";
+import { addDays, dayIn, diffDays, startOfWeek } from "@/lib/dates";
 import { nextOccurrence } from "@/lib/recurrence";
 
 export type Task = typeof tasks.$inferSelect;
@@ -21,6 +21,20 @@ async function assertOwnProject(ctx: Ctx, projectId: string | null | undefined) 
   if (!p) throw new NotFoundError("Projet");
 }
 
+/** Un jalon ne peut être associé qu'à une tâche du même projet. */
+async function assertMilestone(ctx: Ctx, milestoneId: string | null | undefined, projectId: string | null | undefined) {
+  if (!milestoneId) return;
+  const m = projectId
+    ? await ctx.db.query.milestones.findFirst({
+        where: and(eq(milestones.id, milestoneId), eq(milestones.userId, ctx.userId), eq(milestones.projectId, projectId), isNull(milestones.deletedAt)),
+        columns: { id: true },
+      })
+    : undefined;
+  if (!m) throw new NotFoundError("Jalon");
+}
+
+const START_AFTER_DUE = "L'échéance doit être après la date de début";
+
 export async function getTask(ctx: Ctx, id: string): Promise<Task> {
   const t = await ctx.db.query.tasks.findFirst({
     where: and(eq(tasks.id, id), eq(tasks.userId, ctx.userId), isNull(tasks.deletedAt)),
@@ -32,6 +46,8 @@ export async function getTask(ctx: Ctx, id: string): Promise<Task> {
 export async function createTask(ctx: Ctx, input: TaskCreateInput): Promise<Task> {
   const data = taskCreateSchema.parse(input);
   await assertOwnProject(ctx, data.projectId);
+  await assertMilestone(ctx, data.milestoneId, data.projectId);
+  if (data.startDate && data.dueDate && data.startDate > data.dueDate) throw new Error(START_AFTER_DUE);
   const [row] = await ctx.db
     .insert(tasks)
     .values({ ...data, userId: ctx.userId, completedAt: data.status === "done" ? new Date() : null })
@@ -43,9 +59,22 @@ export async function createTask(ctx: Ctx, input: TaskCreateInput): Promise<Task
 export async function updateTask(ctx: Ctx, id: string, input: TaskUpdateInput): Promise<Task> {
   const patch = taskUpdateSchema.parse(input);
   const before = await getTask(ctx, id);
+  if (!Object.keys(patch).length) return before;
   if (patch.projectId !== undefined) await assertOwnProject(ctx, patch.projectId);
 
+  const projectId = patch.projectId !== undefined ? patch.projectId : before.projectId;
+  await assertMilestone(ctx, patch.milestoneId, projectId);
+
   const extra: Partial<Task> = {};
+  if (projectId !== before.projectId && patch.milestoneId === undefined && before.milestoneId) extra.milestoneId = null;
+  const start = patch.startDate !== undefined ? patch.startDate : before.startDate;
+  const due = patch.dueDate !== undefined ? patch.dueDate : before.dueDate;
+  if (start && due && start > due) {
+    if (patch.startDate) throw new Error(START_AFTER_DUE);
+    // Échéance avancée ailleurs dans l'app : le début suit, la durée prévue est conservée
+    const span = before.dueDate && before.dueDate >= start ? diffDays(before.dueDate, start) : 0;
+    extra.startDate = addDays(due, -span);
+  }
   if (patch.status && patch.status !== before.status) {
     extra.completedAt = patch.status === "done" ? new Date() : null;
     if (patch.status === "done") Object.assign(extra, { focusDate: null, focusRank: null });
@@ -57,7 +86,8 @@ export async function updateTask(ctx: Ctx, id: string, input: TaskUpdateInput): 
     .returning();
 
   const changes: Record<string, unknown> = {};
-  for (const k of Object.keys(patch) as (keyof Task)[]) {
+  const logged = [...Object.keys(patch), ...(["startDate", "milestoneId"] as const).filter((k) => k in extra && !(k in patch))];
+  for (const k of logged as (keyof Task)[]) {
     if (before[k] !== row[k]) changes[k] = { from: before[k], to: row[k] };
   }
   if (Object.keys(changes).length) await logActivity(ctx, "task", id, "update", changes);

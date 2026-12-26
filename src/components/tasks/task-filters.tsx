@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { AlertTriangle, CalendarRange, CheckCheck, Inbox, ListTodo, Search, Sun, Sunrise, X } from "lucide-react";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Segmented } from "@/components/ui/segmented";
 import { PRIORITY, type PriorityKey } from "@/config/labels";
 import { cn } from "@/lib/utils";
@@ -29,23 +29,10 @@ export function TaskFilters({
   projects: { id: string; name: string }[];
   categories: string[];
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [, start] = useTransition();
+  const { params, set } = useUrlFilters();
   const view = (params.get("view") as TaskViewKey) ?? "today";
   const priorities = (params.get("priority")?.split(",").filter(Boolean) ?? []) as PriorityKey[];
   const [q, setQ] = useState(params.get("q") ?? "");
-
-  const set = (patch: Record<string, string | null>) => {
-    // Toujours partir de l'URL actuelle : évite d'écraser un changement encore en cours
-    const next = new URLSearchParams(window.location.search);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    start(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
-  };
 
   // Recherche avec un léger délai pendant la frappe
   useEffect(() => {

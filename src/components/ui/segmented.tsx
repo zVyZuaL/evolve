@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useScrollActive } from "@/lib/use-scroll-active";
 import type { LucideIcon } from "lucide-react";
 
 /** Sélecteur d'onglets compact (vues, filtres rapides). */
@@ -17,8 +18,9 @@ export function Segmented<T extends string>({
   className?: string;
   label: string;
 }) {
+  const ref = useScrollActive<HTMLDivElement>(value);
   return (
-    <div role="tablist" aria-label={label} className={cn("flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-bg-subtle p-0.5", className)}>
+    <div ref={ref} role="tablist" aria-label={label} className={cn("flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-bg-subtle p-0.5", className)}>
       {options.map((o) => {
         const active = o.value === value;
         const Icon = o.icon;

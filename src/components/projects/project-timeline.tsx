@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { GanttChart } from "lucide-react";
 import type { ProjectWithProgress } from "@/server/services/projects";
 import { addMonths, diffDays, formatDayShort } from "@/lib/dates";
 import { PROJECT_STATUS } from "@/config/labels";
+import { ToolTitle } from "./tools/tool-title";
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
@@ -21,6 +23,7 @@ export function ProjectTimeline({ projects, today }: { projects: ProjectWithProg
 
   return (
     <div className="flex flex-col gap-3">
+      <ToolTitle icon={GanttChart} name="Diagramme de Gantt des projets">Une barre par projet, de son début à son échéance. Pour le détail des tâches, ouvre l&apos;onglet Planning d&apos;un projet.</ToolTitle>
       <div className="overflow-x-auto rounded-xl border border-border">
         <div style={{ minWidth: Math.max(640, months.length * 90) }}>
           <div className="relative flex border-b border-border pl-44 text-[10px] uppercase tracking-wide text-fg-subtle">

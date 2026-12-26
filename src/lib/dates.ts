@@ -109,3 +109,14 @@ export function formatMinutes(min: number): string {
   const m = min % 60;
   return m ? `${h} h ${pad(m)}` : `${h} h`;
 }
+
+/** « 1h30 », « 1,5 h », « 45 min » ou « 45 » → minutes ; NaN si illisible. */
+export function parseDuration(raw: string): number {
+  const s = raw.toLowerCase().replace(/\s/g, "").replace(",", ".");
+  const hm = /^(\d+)h(\d{1,2})(?:min|m)?$/.exec(s);
+  if (hm) return Number(hm[2]) < 60 ? Number(hm[1]) * 60 + Number(hm[2]) : NaN;
+  const h = /^(\d+(?:\.\d+)?)h$/.exec(s);
+  if (h) return Math.round(Number(h[1]) * 60);
+  const m = /^(\d+)(?:min|m)?$/.exec(s);
+  return m ? Number(m[1]) : NaN;
+}

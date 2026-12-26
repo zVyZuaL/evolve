@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, Flag, History, ListChecks, NotebookPen, Target } from "lucide-react";
 import { getCtx } from "@/server/session";
-import { NotFoundError } from "@/server/context";
-import { getProject, getProjectActivity, listProjectNotes } from "@/server/services/projects";
+import { NotFoundError, type Ctx } from "@/server/context";
+import { getProject, getProjectActivity, listProjectNotes, type ProjectWithProgress } from "@/server/services/projects";
 import { listTasks } from "@/server/services/tasks";
 import { dayIn, formatDayShort, relativeDay, diffDays, formatMinutes } from "@/lib/dates";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,21 +17,29 @@ import { QuickAddTask } from "@/components/dashboard/quick-add-task";
 import { EditProjectButton } from "@/components/projects/project-editor";
 import { ProjectNotes } from "@/components/projects/project-notes";
 import { DeleteProjectButton, ProjectStatusSelect } from "@/components/projects/project-actions";
-import { describeActivity } from "@/lib/activity";
+import { HealthCard } from "@/components/projects/tools/health-card";
+import { ProjectTabs, PROJECT_TABS } from "@/components/projects/tools/project-tabs";
+import { ProjectTool } from "@/components/projects/tools/project-tool";
+import { getOverviews } from "@/server/services/pilotage";
+import { describeActivity, ENTITY_LABELS } from "@/lib/activity";
 import { cn } from "@/lib/utils";
 
-export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default function ProjectPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<Skeleton className="h-[70vh]" />}>
-      <ProjectDetail params={params} />
+      <ProjectDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
+async function ProjectDetail({ params, searchParams }: Props) {
   const { id } = await params;
+  const { tab: tabParam } = await searchParams;
+  const tab = PROJECT_TABS.find((t) => t.value === tabParam)?.value ?? "overview";
   if (!UUID.test(id)) notFound();
   const ctx = await getCtx();
   const today = dayIn(ctx.tz);
@@ -42,16 +50,6 @@ async function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
     if (e instanceof NotFoundError) notFound();
     throw e;
   }
-  const [tasks, notes, activity] = await Promise.all([
-    listTasks(ctx, { project: id, today }),
-    listProjectNotes(ctx, id),
-    getProjectActivity(ctx, id, 40),
-  ]);
-  const open = tasks.filter((t) => t.status === "todo" || t.status === "in_progress");
-  const closed = tasks.filter((t) => t.status === "done" || t.status === "cancelled");
-  const remaining = open.reduce((s, t) => s + (t.estimateMinutes ?? 0), 0);
-  const daysLeft = project.dueDate ? diffDays(project.dueDate, today) : null;
-
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -83,6 +81,28 @@ async function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </div>
 
+      <ProjectTabs id={project.id} active={tab} />
+
+      {tab === "overview" ? <Overview ctx={ctx} project={project} today={today} /> : <ProjectTool ctx={ctx} projectId={project.id} tab={tab} today={today} />}
+    </div>
+  );
+}
+
+async function Overview({ ctx, project, today }: { ctx: Ctx; project: ProjectWithProgress; today: string }) {
+  const [tasks, notes, activity, overviews] = await Promise.all([
+    listTasks(ctx, { project: project.id, today }),
+    listProjectNotes(ctx, project.id),
+    getProjectActivity(ctx, project.id, 40),
+    getOverviews(ctx, [project], today),
+  ]);
+  const open = tasks.filter((t) => t.status === "todo" || t.status === "in_progress");
+  const closed = tasks.filter((t) => t.status === "done" || t.status === "cancelled");
+  const remaining = open.reduce((s, t) => s + (t.estimateMinutes ?? 0), 0);
+  const daysLeft = project.dueDate ? diffDays(project.dueDate, today) : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <HealthCard id={project.id} overview={overviews.get(project.id)!} today={today} />
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-2">
           <CardHeader>
@@ -169,6 +189,7 @@ async function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
                           <>Projet : {describeActivity(a.action, a.changes).toLowerCase()}</>
                         ) : (
                           <>
+                            {ENTITY_LABELS[a.entityType] && `${ENTITY_LABELS[a.entityType]} : `}
                             <span className="text-fg">{a.label ?? "Tâche"}</span> · {describeActivity(a.action, a.changes).toLowerCase()}
                           </>
                         )}

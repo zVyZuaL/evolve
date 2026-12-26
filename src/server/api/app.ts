@@ -7,9 +7,12 @@ import * as tasks from "../services/tasks";
 import * as notes from "../services/notes";
 import * as habits from "../services/habits";
 import { listProjectsWithProgress } from "../services/projects";
+import * as items from "../services/project-items";
+import { getProjectPlanning, setTaskPlanning } from "../services/project-planning";
+import { buildStatusReport, getPortfolio } from "../services/pilotage";
 import { getDashboard } from "../services/dashboard";
 import { getPreferences } from "../services/preferences";
-import { taskStatusEnum, priorityEnum, dateStr } from "../validation";
+import { taskStatusEnum, priorityEnum, dateStr, type ProjectItemKind } from "../validation";
 
 /**
  * API REST v1 : mêmes services que l'interface, donc mêmes règles et même historique.
@@ -40,6 +43,34 @@ export function createApi(deps: { db: Database; resolveUserId: (req: Request) =>
   app.get("/dashboard", async (c) => c.json(await getDashboard(c.get("ctx"))));
 
   app.get("/projects", async (c) => c.json({ data: await listProjectsWithProgress(c.get("ctx"), { includeDone: c.req.query("includeDone") === "true" }) }));
+
+  app.get("/portfolio", async (c) => c.json({ data: await getPortfolio(c.get("ctx")) }));
+  const uuid = (v: string) => z.uuid().parse(v);
+  app.get("/projects/:id/planning", async (c) => c.json({ data: await getProjectPlanning(c.get("ctx"), uuid(c.req.param("id"))) }));
+  app.get("/projects/:id/report", async (c) => c.json({ data: await buildStatusReport(c.get("ctx"), uuid(c.req.param("id"))) }));
+  app.put("/tasks/:id/planning", async (c) => {
+    await setTaskPlanning(c.get("ctx"), uuid(c.req.param("id")), await c.req.json());
+    return c.body(null, 204);
+  });
+
+  // Registres d'un projet : même forme pour chacun
+  const registers: Record<string, ProjectItemKind> = {
+    milestones: "milestone",
+    risks: "risk",
+    "budget-items": "budget",
+    stakeholders: "stakeholder",
+    "time-entries": "time",
+    logs: "log",
+  };
+  for (const [path, kind] of Object.entries(registers)) {
+    app.get(`/projects/:id/${path}`, async (c) => c.json({ data: await items.listItems(c.get("ctx"), kind, uuid(c.req.param("id")!)) }));
+    app.post(`/projects/:id/${path}`, async (c) => c.json({ data: await items.createItem(c.get("ctx"), kind, uuid(c.req.param("id")!), await c.req.json()) }, 201));
+    app.patch(`/${path}/:id`, async (c) => c.json({ data: await items.updateItem(c.get("ctx"), kind, uuid(c.req.param("id")!), await c.req.json()) }));
+    app.delete(`/${path}/:id`, async (c) => {
+      await items.deleteItem(c.get("ctx"), kind, uuid(c.req.param("id")!));
+      return c.body(null, 204);
+    });
+  }
 
   app.get("/tasks", async (c) => {
     const status = z.array(taskStatusEnum).optional().parse(csv(c.req.query("status")));

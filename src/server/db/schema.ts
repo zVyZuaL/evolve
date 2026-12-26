@@ -120,6 +120,10 @@ export const noteKind = pgEnum("note_kind", [
   "meeting",
   "concept",
 ]);
+export const riskStatus = pgEnum("risk_status", ["open", "mitigating", "occurred", "closed"]);
+export const budgetKind = pgEnum("budget_kind", ["expense", "income"]);
+export const raciRole = pgEnum("raci_role", ["R", "A", "C", "I"]);
+export const logKind = pgEnum("project_log_kind", ["decision", "issue", "change", "lesson"]);
 export const actor = pgEnum("actor", ["user", "ai", "system"]);
 export const proposalStatus = pgEnum("proposal_status", ["pending", "accepted", "rejected"]);
 
@@ -210,6 +214,123 @@ export const goalSteps = pgTable(
 );
 
 /* ------------------------------------------------------------------ */
+/* Pilotage de projet                                                  */
+/* ------------------------------------------------------------------ */
+
+/** Colonnes communes à tous les registres d'un projet (jalons, risques, budget…). */
+const projectItem = {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id")
+    .notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  ...timestamps,
+};
+
+/** Charte de projet et analyse SWOT (une par projet). */
+export const projectCharters = pgTable("project_charters", {
+  projectId: uuid("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  context: text("context"),
+  scopeIn: text("scope_in"),
+  scopeOut: text("scope_out"),
+  deliverables: text("deliverables"),
+  successCriteria: text("success_criteria"),
+  constraints: text("constraints"),
+  strengths: text("strengths"),
+  weaknesses: text("weaknesses"),
+  opportunities: text("opportunities"),
+  threats: text("threats"),
+  /** Enveloppe budgétaire, en centimes */
+  budgetCents: integer("budget_cents"),
+  ...timestamps,
+});
+
+export const milestones = pgTable(
+  "milestones",
+  {
+    ...projectItem,
+    title: text("title").notNull(),
+    description: text("description"),
+    dueDate: date("due_date").notNull(),
+    done: boolean("done").notNull().default(false),
+  },
+  (t) => [index("milestones_project_idx").on(t.projectId)],
+);
+
+export const projectRisks = pgTable(
+  "project_risks",
+  {
+    ...projectItem,
+    title: text("title").notNull(),
+    description: text("description"),
+    /** De 1 (très faible) à 5 (très forte) ; criticité = probabilité × impact */
+    probability: integer("probability").notNull().default(3),
+    impact: integer("impact").notNull().default(3),
+    status: riskStatus("status").notNull().default("open"),
+    mitigation: text("mitigation"),
+    owner: text("owner"),
+    reviewDate: date("review_date"),
+  },
+  (t) => [index("project_risks_project_idx").on(t.projectId)],
+);
+
+/** Lignes de budget. Les montants sont en centimes d'euro. */
+export const budgetItems = pgTable(
+  "budget_items",
+  {
+    ...projectItem,
+    label: text("label").notNull(),
+    kind: budgetKind("kind").notNull().default("expense"),
+    category: text("category"),
+    plannedCents: integer("planned_cents").notNull().default(0),
+    actualCents: integer("actual_cents").notNull().default(0),
+    /** Ligne soldée : le réel est définitif et remplace le prévu */
+    settled: boolean("settled").notNull().default(false),
+    date: date("date"),
+  },
+  (t) => [index("budget_items_project_idx").on(t.projectId)],
+);
+
+export const stakeholders = pgTable(
+  "stakeholders",
+  {
+    ...projectItem,
+    name: text("name").notNull(),
+    role: text("role"),
+    organization: text("organization"),
+    contact: text("contact"),
+    /** De 1 (faible) à 5 (fort) */
+    influence: integer("influence").notNull().default(3),
+    interest: integer("interest").notNull().default(3),
+    notes: text("notes"),
+  },
+  (t) => [index("stakeholders_project_idx").on(t.projectId)],
+);
+
+/** Journal de projet : décisions, problèmes, changements et leçons apprises. */
+export const projectLogs = pgTable(
+  "project_logs",
+  {
+    ...projectItem,
+    kind: logKind("kind").notNull().default("decision"),
+    title: text("title").notNull(),
+    detail: text("detail"),
+    date: date("date").notNull(),
+    /** Problème résolu ou changement traité */
+    closed: boolean("closed").notNull().default(false),
+  },
+  (t) => [index("project_logs_project_idx").on(t.projectId)],
+);
+
+/* ------------------------------------------------------------------ */
 /* Tâches                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -222,11 +343,14 @@ export const tasks = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
     goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    milestoneId: uuid("milestone_id").references(() => milestones.id, { onDelete: "set null" }),
     title: text("title").notNull(),
     description: text("description"),
     category: text("category"),
     priority: priority("priority").notNull().default("medium"),
     status: taskStatus("status").notNull().default("todo"),
+    /** Début prévu dans le planning du projet (Gantt) */
+    startDate: date("start_date"),
     /** Date limite */
     dueDate: date("due_date"),
     /** Jour où la tâche est planifiée (peut différer de l'échéance) */
@@ -249,6 +373,47 @@ export const tasks = pgTable(
     index("tasks_user_due_idx").on(t.userId, t.dueDate),
     index("tasks_project_idx").on(t.projectId),
   ],
+);
+
+/** Dépendances « fin à début » : le successeur commence après la fin du prédécesseur. */
+export const taskDependencies = pgTable(
+  "task_dependencies",
+  {
+    predecessorId: uuid("predecessor_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    successorId: uuid("successor_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.predecessorId, t.successorId] }), index("task_dependencies_successor_idx").on(t.successorId)],
+);
+
+/** Matrice RACI : rôle de chaque partie prenante sur chaque tâche. */
+export const raciAssignments = pgTable(
+  "raci_assignments",
+  {
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    stakeholderId: uuid("stakeholder_id")
+      .notNull()
+      .references(() => stakeholders.id, { onDelete: "cascade" }),
+    role: raciRole("role").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.stakeholderId] })],
+);
+
+export const timeEntries = pgTable(
+  "time_entries",
+  {
+    ...projectItem,
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    date: date("date").notNull(),
+    minutes: integer("minutes").notNull(),
+    note: text("note"),
+  },
+  (t) => [index("time_entries_project_idx").on(t.projectId)],
 );
 
 /* ------------------------------------------------------------------ */

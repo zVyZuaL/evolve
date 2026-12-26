@@ -190,7 +190,7 @@ export function GoalsCard({ goals, today }: { goals: DashboardData["goals"]; tod
 
 /* ---------------- Échéances ---------------- */
 
-const TYPE_LABEL = { task: "Tâche", project: "Projet", goal: "Objectif" } as const;
+const TYPE_LABEL = { task: "Tâche", project: "Projet", goal: "Objectif", milestone: "Jalon" } as const;
 
 export function DeadlinesCard({ deadlines, today }: { deadlines: DashboardData["deadlines"]; today: string }) {
   return (
@@ -210,7 +210,7 @@ export function DeadlinesCard({ deadlines, today }: { deadlines: DashboardData["
               {relativeDay(d.date, today)}
             </span>
             <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{d.title}</span>
-            <span className="hidden text-[11px] text-fg-subtle sm:inline">{d.type === "task" ? d.projectName ?? TYPE_LABEL.task : TYPE_LABEL[d.type]}</span>
+            <span className="hidden text-[11px] text-fg-subtle sm:inline">{d.type === "task" ? d.projectName ?? TYPE_LABEL.task : d.type === "milestone" ? `Jalon · ${d.projectName}` : TYPE_LABEL[d.type]}</span>
             {d.priority && (d.priority === "urgent" || d.priority === "high") && (
               <Badge tone={PRIORITY[d.priority as keyof typeof PRIORITY].tone}>{PRIORITY[d.priority as keyof typeof PRIORITY].label}</Badge>
             )}
