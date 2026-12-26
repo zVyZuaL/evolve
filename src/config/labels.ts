@@ -54,3 +54,12 @@ export const HEALTH = {
   watch: { label: "À surveiller", tone: "warning" },
   critical: { label: "En difficulté", tone: "danger" },
 } as const;
+
+export const EVENT_KIND = {
+  appointment: { label: "Rendez-vous", tone: "accent" },
+  time_block: { label: "Créneau de travail", tone: "info" },
+  deadline: { label: "Échéance", tone: "danger" },
+} as const;
+
+export const HABIT_FREQUENCY = { daily: "Chaque jour", weekly: "Chaque semaine", monthly: "Chaque mois" } as const;
+export const STREAK_UNIT = { daily: "j", weekly: "sem.", monthly: "mois" } as const;

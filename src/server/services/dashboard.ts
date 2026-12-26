@@ -82,7 +82,7 @@ export async function getDashboard(ctx: Ctx, opts: { weekStartsOn?: number; now?
   const dayStart = startOfDayUtc(today, ctx.tz);
   const [events, habits, projectList, goalList, quickNotes, habitRate] = await Promise.all([
     listEventsBetween(ctx, now, startOfDayUtc(addDays(today, 7), ctx.tz)),
-    listHabitsForDay(ctx, today),
+    listHabitsForDay(ctx, today, opts.weekStartsOn ?? 1),
     listProjectsWithProgress(ctx, { today }),
     listActiveGoals(ctx),
     listNotes(ctx, { kind: "quick", limit: 20 }),

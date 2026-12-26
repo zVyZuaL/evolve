@@ -10,6 +10,8 @@ import { listProjectsWithProgress } from "../services/projects";
 import * as items from "../services/project-items";
 import { getProjectPlanning, setTaskPlanning } from "../services/project-planning";
 import { buildStatusReport, getPortfolio } from "../services/pilotage";
+import * as events from "../services/events";
+import * as goals from "../services/goals";
 import { getDashboard } from "../services/dashboard";
 import { getPreferences } from "../services/preferences";
 import { taskStatusEnum, priorityEnum, dateStr, type ProjectItemKind } from "../validation";
@@ -99,6 +101,28 @@ export function createApi(deps: { db: Database; resolveUserId: (req: Request) =>
     return c.body(null, 204);
   });
 
+  app.get("/events", async (c) => {
+    const { from, to } = z.object({ from: z.coerce.date(), to: z.coerce.date() }).parse(c.req.query());
+    return c.json({ data: await events.listEventsBetween(c.get("ctx"), from, to) });
+  });
+  app.post("/events", async (c) => c.json({ data: await events.createEvent(c.get("ctx"), await c.req.json()) }, 201));
+  app.put("/events/:id", async (c) => c.json({ data: await events.updateEvent(c.get("ctx"), uuid(c.req.param("id")), await c.req.json()) }));
+  app.delete("/events/:id", async (c) => {
+    await events.deleteEvent(c.get("ctx"), uuid(c.req.param("id")));
+    return c.body(null, 204);
+  });
+
+  app.get("/goals", async (c) => c.json({ data: await goals.listGoals(c.get("ctx")) }));
+  app.post("/goals", async (c) => c.json({ data: await goals.createGoal(c.get("ctx"), await c.req.json()) }, 201));
+  app.patch("/goals/:id", async (c) => c.json({ data: await goals.updateGoal(c.get("ctx"), uuid(c.req.param("id")), await c.req.json()) }));
+  app.delete("/goals/:id", async (c) => {
+    await goals.deleteGoal(c.get("ctx"), uuid(c.req.param("id")));
+    return c.body(null, 204);
+  });
+  app.post("/goals/:id/steps", async (c) => c.json({ data: await goals.addStep(c.get("ctx"), uuid(c.req.param("id")), await c.req.json()) }, 201));
+  app.patch("/goal-steps/:id", async (c) => c.json({ data: await goals.updateStep(c.get("ctx"), uuid(c.req.param("id")), await c.req.json()) }));
+
+  app.post("/habits", async (c) => c.json({ data: await habits.createHabit(c.get("ctx"), await c.req.json()) }, 201));
   app.get("/habits", async (c) => c.json({ data: await habits.listHabitsForDay(c.get("ctx")) }));
   app.put("/habits/:id/log/:date", async (c) => {
     await habits.setHabitDone(c.get("ctx"), c.req.param("id"), true, dateStr.parse(c.req.param("date")));

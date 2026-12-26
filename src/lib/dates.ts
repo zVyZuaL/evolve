@@ -66,18 +66,33 @@ function tzOffsetMs(tz: string, at: Date): number {
   return asUtc - Math.floor(at.getTime() / 1000) * 1000;
 }
 
-/** Instant UTC correspondant à minuit (heure locale) du jour d dans le fuseau tz. */
-export function startOfDayUtc(d: DateStr, tz: string): Date {
+/** Instant UTC d'une heure locale (minutes depuis minuit) du jour d dans le fuseau tz. */
+export function zonedToUtc(d: DateStr, minutes: number, tz: string): Date {
   const { y, m, d: dd } = parseDay(d);
-  const guess = Date.UTC(y, m - 1, dd);
+  const guess = Date.UTC(y, m - 1, dd, 0, minutes);
   let ts = guess - tzOffsetMs(tz, new Date(guess));
   ts = guess - tzOffsetMs(tz, new Date(ts));
   return new Date(ts);
 }
 
+/** Instant UTC correspondant à minuit (heure locale) du jour d dans le fuseau tz. */
+export const startOfDayUtc = (d: DateStr, tz: string): Date => zonedToUtc(d, 0, tz);
+
+/** Minutes écoulées depuis minuit, à l'heure locale du fuseau. */
+export function minutesIn(tz: string, at: Date): number {
+  const local = new Date(Math.floor(at.getTime() / 1000) * 1000 + tzOffsetMs(tz, at));
+  return local.getUTCHours() * 60 + local.getUTCMinutes();
+}
+
+/** « 14:30 » ↔ 870 */
+export const timeToMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+export const minutesToTime = (m: number) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+
 const frDay = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const frShort = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
 const frWeekdayShort = new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" });
+
+const frMonth = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 
 const toUtcDate = (d: DateStr) => {
   const { y, m, d: dd } = parseDay(d);
@@ -86,6 +101,7 @@ const toUtcDate = (d: DateStr) => {
 
 export const formatDayLong = (d: DateStr) => frDay.format(toUtcDate(d));
 export const formatDayShort = (d: DateStr) => frShort.format(toUtcDate(d));
+export const formatMonth = (d: DateStr) => frMonth.format(toUtcDate(d));
 export const formatWeekdayShort = (d: DateStr) => frWeekdayShort.format(toUtcDate(d)).replace(".", "");
 
 /** « Aujourd'hui », « Demain », « Hier », « dans 3 j », « il y a 2 j », sinon date courte. */

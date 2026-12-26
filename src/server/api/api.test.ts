@@ -65,4 +65,18 @@ describe("API v1", () => {
     expect((await call("/projects/pas-un-id/planning")).status).toBe(400);
     expect((await (await call("/portfolio")).json()).data).toHaveLength(5);
   });
+
+  it("expose le calendrier et les objectifs", async () => {
+    const post = (path: string, data: unknown) => call(path, { method: "POST", body: JSON.stringify(data) });
+    const { data: e } = await (await post("/events", { title: "Réunion", date: "2027-02-01", startTime: "10:00", endTime: "11:00" })).json();
+    const list = async () => (await (await call("/events?from=2027-02-01T00:00:00Z&to=2027-02-02T00:00:00Z")).json()).data;
+    expect(await list()).toHaveLength(1);
+    expect((await call(`/events/${e.id}`, { method: "DELETE" })).status).toBe(204);
+    expect(await list()).toHaveLength(0);
+    expect((await post("/events", { title: "Sans heure", date: "2027-02-01" })).status).toBe(400);
+    const { data: g } = await (await post("/goals", { title: "Courir un semi" })).json();
+    expect((await post(`/goals/${g.id}/steps`, { title: "Courir 10 km", done: true })).status).toBe(201);
+    expect((await (await call("/goals")).json()).data[0].progress).toBe(100);
+    expect((await post("/habits", { name: "Courir", frequency: "weekly", target: 3 })).status).toBe(201);
+  });
 });

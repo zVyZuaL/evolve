@@ -19,7 +19,7 @@ function CardLink({ href, label }: { href: string; label: string }) {
 /* ---------------- Rendez-vous ---------------- */
 
 export function EventsCard({ today, todayEvents, upcoming, tz }: { today: string; todayEvents: DashboardData["todayEvents"]; upcoming: DashboardData["upcomingEvents"]; tz: string }) {
-  const later = upcoming.filter((e) => !todayEvents.some((t) => t.id === e.id));
+  const later = upcoming.filter((e) => !todayEvents.some((t) => t.key === e.key));
   return (
     <Card>
       <CardHeader>
@@ -32,13 +32,13 @@ export function EventsCard({ today, todayEvents, upcoming, tz }: { today: string
         {todayEvents.length === 0 && later.length === 0 && (
           <p className="py-4 text-center text-[13px] text-fg-subtle">
             Aucun rendez-vous à venir.
-            <span className="mt-1 block text-[11px]">La création d&apos;événements arrive avec le Calendrier (étape 5).</span>
+            <Link href="/calendar?new=1" className="mt-1 block text-[11px] text-accent hover:underline">Ajouter un rendez-vous</Link>
           </p>
         )}
         {[...todayEvents, ...later].map((e) => {
           const d = dayIn(tz, e.startAt);
           return (
-            <div key={e.id} className="flex gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-hover">
+            <div key={e.key} className="flex gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-hover">
               <div className="w-12 shrink-0 pt-px text-right">
                 <p className="font-mono text-xs text-fg">{e.allDay ? "Jour" : formatTime(e.startAt, tz)}</p>
                 {d !== today && <p className="text-[10px] text-fg-subtle">{relativeDay(d, today)}</p>}
@@ -168,7 +168,7 @@ export function GoalsCard({ goals, today }: { goals: DashboardData["goals"]; tod
         {goals.length === 0 && (
           <p className="py-4 text-center text-[13px] text-fg-subtle">
             Aucun objectif défini.
-            <span className="mt-1 block text-[11px]">Tu pourras les créer et les découper en étapes à l&apos;étape 5.</span>
+            <Link href="/goals?new=1" className="mt-1 block text-[11px] text-accent hover:underline">Définir un objectif</Link>
           </p>
         )}
         {goals.map((g) => (

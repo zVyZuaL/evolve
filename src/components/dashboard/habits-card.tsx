@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BookOpen, Camera, Check, Circle, Dumbbell, Flame, GraduationCap, Languages, Laptop, Repeat, type LucideIcon } from "lucide-react";
 import type { HabitToday } from "@/server/services/habits";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { STREAK_UNIT } from "@/config/labels";
 import { cn } from "@/lib/utils";
 import { setHabitDoneAction } from "@/app/actions/habits";
 
@@ -22,7 +23,8 @@ function HabitButton({ habit }: { habit: HabitToday }) {
   const [pending, start] = useTransition();
   const [done, setDone] = useOptimistic(habit.doneToday);
   const Icon = HABIT_ICONS[habit.icon] ?? Circle;
-  const streak = habit.streak + (done && !habit.doneToday ? 1 : 0) - (!done && habit.doneToday ? 1 : 0);
+  const unit = STREAK_UNIT[habit.frequency];
+  const streak = habit.frequency !== "daily" ? habit.streak : habit.streak + (done && !habit.doneToday ? 1 : 0) - (!done && habit.doneToday ? 1 : 0);
 
   return (
     <button
@@ -60,7 +62,7 @@ function HabitButton({ habit }: { habit: HabitToday }) {
         </span>
       </span>
       {streak > 0 && (
-        <span className="flex items-center gap-0.5 text-[11px] font-medium text-warning" title={`Série de ${streak} jour(s)`}>
+        <span className="flex items-center gap-0.5 text-[11px] font-medium text-warning" title={`Série : ${streak} ${unit}`}>
           <Flame className="size-3" /> {streak}
         </span>
       )}
@@ -82,7 +84,7 @@ export function HabitsCard({ habits }: { habits: HabitToday[] }) {
       </CardHeader>
       <CardContent>
         {habits.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-fg-subtle">Aucune habitude suivie pour l&apos;instant.</p>
+          <p className="py-6 text-center text-[13px] text-fg-subtle">Aucune habitude suivie. Ajoute-les dans Goals.</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {habits.map((h) => (

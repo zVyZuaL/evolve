@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CornerDownLeft, FolderPlus, Keyboard, SquarePlus } from "lucide-react";
+import { CalendarPlus, CornerDownLeft, FolderPlus, Keyboard, SquarePlus, Target } from "lucide-react";
 import { useTaskEditor } from "@/components/tasks/task-editor";
+import { useEventEditor } from "@/components/calendar/event-editor";
 import { allNav } from "@/config/navigation";
 import { Kbd } from "@/components/ui/kbd";
 
@@ -19,6 +20,7 @@ export function CommandPalette({
 }) {
   const router = useRouter();
   const editor = useTaskEditor();
+  const events = useEventEditor();
 
   const run = (fn: () => void) => {
     onOpenChange(false);
@@ -50,6 +52,14 @@ export function CommandPalette({
                 <Command.Item value="Nouveau projet créer" onSelect={() => run(() => router.push("/projects?new=1"))} className="group flex h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-fg-muted data-[selected=true]:bg-surface-active data-[selected=true]:text-fg">
                   <FolderPlus className="size-4 text-fg-subtle group-data-[selected=true]:text-accent" />
                   <span className="flex-1">Nouveau projet</span>
+                </Command.Item>
+                <Command.Item value="Nouveau rendez-vous événement créer" onSelect={() => run(() => events.newEvent())} className="group flex h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-fg-muted data-[selected=true]:bg-surface-active data-[selected=true]:text-fg">
+                  <CalendarPlus className="size-4 text-fg-subtle group-data-[selected=true]:text-accent" />
+                  <span className="flex-1">Nouveau rendez-vous</span>
+                </Command.Item>
+                <Command.Item value="Nouvel objectif créer" onSelect={() => run(() => router.push("/goals?new=1"))} className="group flex h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-fg-muted data-[selected=true]:bg-surface-active data-[selected=true]:text-fg">
+                  <Target className="size-4 text-fg-subtle group-data-[selected=true]:text-accent" />
+                  <span className="flex-1">Nouvel objectif</span>
                 </Command.Item>
               </Command.Group>
               <Command.Group heading="Navigation" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-fg-subtle">
