@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ShieldAlert } from "lucide-react";
+import { Grid3x3, Plus, ShieldAlert } from "lucide-react";
 import type { Risk } from "@/server/services/project-items";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -11,6 +11,7 @@ import { RISK_LEVEL, RISK_STATUS } from "@/config/labels";
 import { isActiveRisk, riskLevel, type RiskLevel } from "@/lib/pilotage";
 import { formatDayShort } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { ToolTitle } from "./tool-title";
 import { optionsOf, useItemEditor, type FieldDef } from "./item-editor";
 
 const FIELDS: FieldDef[] = [
@@ -48,14 +49,14 @@ export function RisksPanel({ projectId, risks, today }: { projectId: string; ris
       {risks.length === 0 ? (
         <EmptyState
           icon={ShieldAlert}
-          title="Aucun risque identifié"
+          title="Registre des risques vide"
           description="Note ce qui pourrait faire dérailler le projet, avec sa probabilité, son impact et ton plan d'action."
           action={<Button variant="primary" onClick={editor.create}><Plus /> Ajouter un risque</Button>}
         />
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Card>
-            <CardHeader><CardTitle>Matrice de criticité</CardTitle></CardHeader>
+            <CardHeader><ToolTitle icon={Grid3x3} name="Matrice de criticité">Probabilité × impact, de 1 à 25.</ToolTitle></CardHeader>
             <CardContent>
               <div className="flex gap-2">
                 <span className="rotate-180 text-center text-[10px] text-fg-subtle [writing-mode:vertical-rl]">Probabilité</span>
@@ -92,12 +93,12 @@ export function RisksPanel({ projectId, risks, today }: { projectId: string; ris
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>
-                Registre des risques
+              <div>
+                <ToolTitle icon={ShieldAlert} name="Registre des risques">Chaque risque, son responsable et son plan d&apos;action.</ToolTitle>
                 {filter && (
-                  <button type="button" onClick={() => setCell(null)} className="ml-2 text-xs text-accent hover:underline cursor-pointer">Voir tous les risques</button>
+                  <button type="button" onClick={() => setCell(null)} className="mt-1 text-xs text-accent hover:underline cursor-pointer">Voir tous les risques</button>
                 )}
-              </CardTitle>
+              </div>
               <Button size="sm" variant="primary" onClick={editor.create}><Plus /> Ajouter un risque</Button>
             </CardHeader>
             <CardContent>

@@ -2,16 +2,17 @@
 
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Plus, Users } from "lucide-react";
+import { AlertTriangle, Grid2x2, Plus, Table2, Users } from "lucide-react";
 import type { Stakeholder } from "@/server/services/project-items";
 import type { RaciCell, RaciRole } from "@/server/services/project-planning";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RACI_ROLE } from "@/config/labels";
 import { stakeholderStrategy } from "@/lib/pilotage";
 import { cn } from "@/lib/utils";
+import { ToolTitle } from "./tool-title";
 import { setRaciAction } from "@/app/actions/pilotage";
 import { useItemEditor, type FieldDef } from "./item-editor";
 
@@ -42,7 +43,7 @@ export function TeamPanel({ projectId, people, tasks, raci }: { projectId: strin
         {editor.dialog}
         <EmptyState
           icon={Users}
-          title="Aucune partie prenante"
+          title="Registre des parties prenantes vide"
           description="Ajoute les personnes concernées par le projet, toi compris, pour répartir les rôles et savoir qui impliquer."
           action={<Button variant="primary" onClick={editor.create}><Plus /> Ajouter une personne</Button>}
         />
@@ -54,7 +55,7 @@ export function TeamPanel({ projectId, people, tasks, raci }: { projectId: strin
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Parties prenantes</CardTitle>
+            <ToolTitle icon={Users} name="Registre des parties prenantes">Toutes les personnes et organisations concernées.</ToolTitle>
             <Button size="sm" variant="primary" onClick={editor.create}><Plus /> Ajouter une personne</Button>
           </CardHeader>
           <CardContent>
@@ -75,7 +76,7 @@ export function TeamPanel({ projectId, people, tasks, raci }: { projectId: strin
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Influence et intérêt</CardTitle></CardHeader>
+          <CardHeader><ToolTitle icon={Grid2x2} name="Matrice influence / intérêt">Aussi appelée matrice de Mendelow : qui impliquer, et à quel point.</ToolTitle></CardHeader>
           <CardContent>
             <div className="flex gap-2">
               <span className="rotate-180 text-center text-[10px] text-fg-subtle [writing-mode:vertical-rl]">Influence</span>
@@ -95,9 +96,9 @@ export function TeamPanel({ projectId, people, tasks, raci }: { projectId: strin
         </Card>
       </div>
       <Card>
-        <CardHeader>
-          <CardTitle>Matrice RACI</CardTitle>
-          <span className="flex flex-wrap justify-end gap-1.5">
+        <CardHeader className="flex-col items-start sm:flex-row sm:items-center">
+          <ToolTitle icon={Table2} name="Matrice RACI">Qui réalise, approuve, est consulté ou informé pour chaque tâche.</ToolTitle>
+          <span className="flex flex-wrap gap-1.5 sm:justify-end">
             {(Object.keys(RACI_ROLE) as RaciRole[]).map((r) => <Badge key={r} tone={RACI_ROLE[r].tone}>{r} · {RACI_ROLE[r].label}</Badge>)}
           </span>
         </CardHeader>

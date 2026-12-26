@@ -14,6 +14,7 @@ import { useTaskEditor } from "@/components/tasks/task-editor";
 import { addDays, addMonths, diffDays, formatDayShort, startOfWeek } from "@/lib/dates";
 import type { Shift } from "@/lib/planning";
 import { cn } from "@/lib/utils";
+import { ToolTitle } from "./tool-title";
 import { applyShiftsAction, previewShiftsAction, setTaskPlanningAction } from "@/app/actions/pilotage";
 import { useItemEditor, type FieldDef } from "./item-editor";
 
@@ -52,6 +53,8 @@ export function PlanningPanel({ projectId, planning, today }: { projectId: strin
         )}
       </Dialog>
 
+      <ToolTitle icon={GanttChart} name="Diagramme de Gantt">Chaque barre est une tâche dans le temps, chaque flèche une dépendance, chaque losange un jalon.</ToolTitle>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented<Zoom>
           label="Échelle du planning"
@@ -73,12 +76,12 @@ export function PlanningPanel({ projectId, planning, today }: { projectId: strin
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-fg-subtle">
             <Legend className="border-accent/60 bg-accent/30">À faire</Legend>
             <Legend className="border-success/50 bg-success/25">Terminée</Legend>
-            {deps.length > 0 && <Legend className="border-warning bg-warning/25">Chemin critique{critical > 0 && ` : ${critical} tâche${critical > 1 ? "s" : ""} sans marge`}</Legend>}
+            {deps.length > 0 && <Legend className="border-warning bg-warning/25">Chemin critique (CPM){critical > 0 && ` : ${critical} tâche${critical > 1 ? "s" : ""} sans marge`}</Legend>}
             <span>Touche une barre pour changer ses dates ou ses dépendances.</span>
           </p>
         </>
       ) : (
-        <EmptyState icon={GanttChart} title="Planning vide" description={undated.length ? "Donne des dates aux tâches ci-dessous, ou ajoute un premier jalon." : "Ajoute des tâches avec des dates, ou un premier jalon."} />
+        <EmptyState icon={GanttChart} title="Diagramme de Gantt vide" description={undated.length ? "Donne des dates aux tâches ci-dessous, ou ajoute un premier jalon." : "Ajoute des tâches avec des dates, ou un premier jalon."} />
       )}
 
       {undated.length > 0 && (

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Loader2, Pencil, Plus, Wallet } from "lucide-react";
+import { ChartBar, Loader2, Pencil, Plus, Wallet } from "lucide-react";
 import type { BudgetItem } from "@/server/services/project-items";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -17,6 +17,7 @@ import { formatDayShort } from "@/lib/dates";
 import { saveCharterAction } from "@/app/actions/pilotage";
 import { optionsOf, useItemEditor, type FieldDef } from "./item-editor";
 import { Stat } from "./stat";
+import { ToolTitle } from "./tool-title";
 
 const FIELDS: FieldDef[] = [
   { name: "label", label: "Libellé", type: "text", required: true, full: true, placeholder: "ex. Location de la salle" },
@@ -59,7 +60,7 @@ export function BudgetPanel({ projectId, items, budgetCents }: { projectId: stri
       {items.length === 0 ? (
         <EmptyState
           icon={Wallet}
-          title="Aucune ligne de budget"
+          title="Budget prévisionnel vide"
           description="Ajoute tes dépenses et tes recettes prévues, comme les sponsors ou les inscriptions, puis complète avec les montants réels."
           action={<Button variant="primary" onClick={editor.create}><Plus /> Ajouter une ligne</Button>}
         />
@@ -67,7 +68,7 @@ export function BudgetPanel({ projectId, items, budgetCents }: { projectId: stri
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <Card>
             <CardHeader>
-              <CardTitle>Lignes de budget</CardTitle>
+              <ToolTitle icon={Wallet} name="Budget prévisionnel et réel">Compare ce qui était prévu, ce qui est payé et le coût final estimé.</ToolTitle>
               <Button size="sm" variant="primary" onClick={editor.create}><Plus /> Ajouter une ligne</Button>
             </CardHeader>
             <CardContent className="overflow-x-auto">
@@ -103,7 +104,7 @@ export function BudgetPanel({ projectId, items, budgetCents }: { projectId: stri
             </CardContent>
           </Card>
           <Card>
-            <CardHeader><CardTitle>Dépenses par catégorie</CardTitle></CardHeader>
+            <CardHeader><ToolTitle icon={ChartBar} name="Répartition des coûts">Payé sur prévu, par catégorie.</ToolTitle></CardHeader>
             <CardContent className="flex flex-col gap-3">
               {categories.size === 0 && <p className="text-[13px] text-fg-subtle">Aucune dépense pour l&apos;instant.</p>}
               {[...categories].sort((a, b) => b[1].planned - a[1].planned).map(([name, c]) => (

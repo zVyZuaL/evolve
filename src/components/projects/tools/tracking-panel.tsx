@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Clock, Copy, FileText, Loader2, NotebookPen, Plus, ScrollText } from "lucide-react";
 import type { LogEntry, TimeEntry } from "@/server/services/project-items";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { PROJECT_LOG_KIND } from "@/config/labels";
 import { formatDayShort, formatMinutes } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { ToolTitle } from "./tool-title";
 import { buildReportAction } from "@/app/actions/pilotage";
 import { createProjectNoteAction } from "@/app/actions/projects";
 import { optionsOf, useItemEditor, type FieldDef } from "./item-editor";
@@ -62,7 +63,7 @@ export function TrackingPanel({ projectId, today, entries, total, lastWeek, task
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Clock className="size-3.5" /> Temps passé</CardTitle>
+            <ToolTitle icon={Clock} name="Feuille de temps">Temps réel comparé au temps estimé.</ToolTitle>
             <Button size="sm" variant="primary" onClick={time.create}><Plus /> Saisir du temps</Button>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -100,7 +101,7 @@ export function TrackingPanel({ projectId, today, entries, total, lastWeek, task
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><ScrollText className="size-3.5" /> Journal du projet</CardTitle>
+            <ToolTitle icon={ScrollText} name="Journal de projet">Décisions, problèmes, changements et leçons apprises.</ToolTitle>
             <Button size="sm" variant="primary" onClick={log.create}><Plus /> Ajouter au journal</Button>
           </CardHeader>
           <CardContent>

@@ -5,11 +5,12 @@ import { toast } from "sonner";
 import { Compass, Grid2x2, Loader2 } from "lucide-react";
 import type { Charter } from "@/server/services/pilotage";
 import type { CharterInput } from "@/server/validation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ToolTitle } from "./tool-title";
 import { saveCharterAction } from "@/app/actions/pilotage";
 
 type TextKey = Exclude<keyof CharterInput, "budgetCents">;
@@ -50,7 +51,7 @@ export function CharterPanel({ projectId, charter }: { projectId: string; charte
     <form onSubmit={submit} onChange={() => setDirty(true)} className="flex flex-col gap-4">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Compass className="size-3.5" /> Charte de projet</CardTitle>
+          <ToolTitle icon={Compass} name="Charte de projet">Fixe le cadre : pourquoi le projet existe, ce qu&apos;il livre et ce qu&apos;il ne couvre pas.</ToolTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           {CHARTER.map((c) => (
@@ -62,7 +63,7 @@ export function CharterPanel({ projectId, charter }: { projectId: string; charte
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Grid2x2 className="size-3.5" /> Analyse SWOT</CardTitle>
+          <ToolTitle icon={Grid2x2} name="Analyse SWOT">Forces et faiblesses internes, opportunités et menaces externes.</ToolTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           {SWOT.map((c) => (

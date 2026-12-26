@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 
 export const PROJECT_TABS = [
   { value: "overview", label: "Vue d'ensemble", icon: LayoutDashboard },
-  { value: "charter", label: "Cadrage", icon: Compass },
-  { value: "planning", label: "Planning", icon: GanttChart },
+  { value: "charter", label: "Cadrage (SWOT)", icon: Compass },
+  { value: "planning", label: "Planning (Gantt)", icon: GanttChart },
   { value: "risks", label: "Risques", icon: ShieldAlert },
   { value: "budget", label: "Budget", icon: Wallet },
-  { value: "team", label: "Équipe", icon: Users },
+  { value: "team", label: "Équipe (RACI)", icon: Users },
   { value: "tracking", label: "Suivi", icon: ClipboardList },
 ] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number]["value"];
