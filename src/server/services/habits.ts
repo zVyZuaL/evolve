@@ -1,8 +1,10 @@
-import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { habitLogs, habits } from "../db/schema";
 import { NotFoundError, type Ctx } from "../context";
 import { logActivity } from "./activity";
 import { addDays, dayIn, startOfWeek, type DateStr } from "@/lib/dates";
+import { computeStreaks, countBetween, expectedBetween, periodOf } from "@/lib/habits";
+import { habitInputSchema, type HabitInput } from "../validation";
 
 export type Habit = typeof habits.$inferSelect;
 export type HabitToday = Habit & { doneToday: boolean; streak: number; last7: boolean[] };
@@ -13,18 +15,7 @@ async function getHabit(ctx: Ctx, id: string) {
   return h;
 }
 
-/** Série en cours : nombre de jours consécutifs réalisés jusqu'à aujourd'hui (ou hier si pas encore fait). */
-export function computeStreak(doneDays: Set<DateStr>, today: DateStr): number {
-  let day = doneDays.has(today) ? today : addDays(today, -1);
-  let n = 0;
-  while (doneDays.has(day)) {
-    n++;
-    day = addDays(day, -1);
-  }
-  return n;
-}
-
-export async function listHabitsForDay(ctx: Ctx, day = dayIn(ctx.tz)): Promise<HabitToday[]> {
+export async function listHabitsForDay(ctx: Ctx, day = dayIn(ctx.tz), weekStartsOn = 1): Promise<HabitToday[]> {
   const list = await ctx.db
     .select()
     .from(habits)
@@ -48,7 +39,7 @@ export async function listHabitsForDay(ctx: Ctx, day = dayIn(ctx.tz)): Promise<H
     return {
       ...h,
       doneToday: set.has(day),
-      streak: computeStreak(set, day),
+      streak: computeStreaks(h, set, day, weekStartsOn).current,
       last7: Array.from({ length: 7 }, (_, i) => set.has(addDays(day, i - 6))),
     };
   });
@@ -56,6 +47,7 @@ export async function listHabitsForDay(ctx: Ctx, day = dayIn(ctx.tz)): Promise<H
 
 export async function setHabitDone(ctx: Ctx, habitId: string, done: boolean, day = dayIn(ctx.tz)) {
   await getHabit(ctx, habitId);
+  if (day > dayIn(ctx.tz)) throw new Error("Impossible de cocher un jour à venir");
   if (done) {
     await ctx.db.insert(habitLogs).values({ habitId, date: day }).onConflictDoNothing();
   } else {
@@ -80,3 +72,80 @@ export async function weeklyHabitRate(ctx: Ctx, today = dayIn(ctx.tz), weekStart
   const expected = list.length * days;
   return { done: logs.length, expected, rate: expected ? logs.length / expected : null };
 }
+
+/* ---------------- Gestion ---------------- */
+
+export async function createHabit(ctx: Ctx, input: HabitInput): Promise<Habit> {
+  const data = habitInputSchema.parse(input);
+  const [{ next }] = await ctx.db.select({ next: sql<number>`coalesce(max(${habits.position}), -1) + 1`.mapWith(Number) }).from(habits).where(eq(habits.userId, ctx.userId));
+  const [row] = await ctx.db.insert(habits).values({ ...data, userId: ctx.userId, position: next }).returning();
+  await logActivity(ctx, "habit", row.id, "create", { name: row.name });
+  return row;
+}
+
+export async function updateHabit(ctx: Ctx, id: string, input: HabitInput): Promise<Habit> {
+  const data = habitInputSchema.parse(input);
+  await getHabit(ctx, id);
+  const [row] = await ctx.db.update(habits).set(data).where(eq(habits.id, id)).returning();
+  await logActivity(ctx, "habit", id, "update", { name: row.name });
+  return row;
+}
+
+/** Arrêter une habitude garde son historique ; elle peut être reprise plus tard. */
+export async function setHabitArchived(ctx: Ctx, id: string, archived: boolean): Promise<void> {
+  await getHabit(ctx, id);
+  await ctx.db.update(habits).set({ archivedAt: archived ? new Date() : null }).where(eq(habits.id, id));
+  await logActivity(ctx, "habit", id, archived ? "delete" : "restore");
+}
+
+export const listArchivedHabits = (ctx: Ctx) =>
+  ctx.db.query.habits.findMany({ where: and(eq(habits.userId, ctx.userId), sql`${habits.archivedAt} is not null`), orderBy: asc(habits.name) });
+
+/* ---------------- Suivi et statistiques ---------------- */
+
+const CHART_WEEKS = 12;
+
+/** Suivi des habitudes entre deux jours, avec séries, régularité sur 30 jours et par semaine. */
+export async function getHabitTracking(ctx: Ctx, from: DateStr, to: DateStr, opts: { today?: DateStr; weekStartsOn?: number } = {}) {
+  const today = opts.today ?? dayIn(ctx.tz);
+  const ws = opts.weekStartsOn ?? 1;
+  const list = await ctx.db
+    .select()
+    .from(habits)
+    .where(and(eq(habits.userId, ctx.userId), isNull(habits.archivedAt)))
+    .orderBy(asc(habits.position), asc(habits.createdAt));
+  const logs = list.length
+    ? await ctx.db.select({ habitId: habitLogs.habitId, date: habitLogs.date }).from(habitLogs).where(inArray(habitLogs.habitId, list.map((h) => h.id)))
+    : [];
+  const rows = list.map((h) => {
+    const done = new Set(logs.filter((l) => l.habitId === h.id).map((l) => l.date));
+    const created = dayIn(ctx.tz, h.createdAt);
+    const first = [...done].sort()[0];
+    // Le suivi commence à la création, ou plus tôt si des jours passés ont été cochés
+    const since = first && first < created ? first : created;
+    const period = periodOf(h, today, ws);
+    const month = expectedBetween(h, done, since, addDays(today, -29), today);
+    return {
+      habit: h,
+      since,
+      done,
+      days: [...done].filter((d) => d >= from && d <= to),
+      ...computeStreaks(h, done, today, ws),
+      periodCount: countBetween(done, period.start, period.end),
+      rate30: month.expected ? Math.round((month.done / month.expected) * 100) : null,
+    };
+  });
+  const currentWeek = startOfWeek(today, ws);
+  const weeks = Array.from({ length: CHART_WEEKS }, (_, i) => {
+    const start = addDays(currentWeek, 7 * (i - CHART_WEEKS + 1));
+    const end = addDays(start, 6);
+    const totals = rows
+      .filter((r) => r.habit.frequency !== "monthly")
+      .map((r) => expectedBetween(r.habit, r.done, r.since, start, end < today ? end : today));
+    const expected = totals.reduce((s, t) => s + t.expected, 0);
+    const count = totals.reduce((s, t) => s + t.done, 0);
+    return { start, done: count, expected, rate: expected ? Math.round((count / expected) * 100) : null };
+  });
+  return { rows: rows.map(({ habit, days, current, best, periodCount, rate30 }) => ({ habit, days, current, best, periodCount, rate30 })), weeks };
+}
+export type HabitTracking = Awaited<ReturnType<typeof getHabitTracking>>;

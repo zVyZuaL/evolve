@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { History, Loader2, Trash2 } from "lucide-react";
+import { CalendarPlus, History, Loader2, Trash2 } from "lucide-react";
 import type { TaskWithProject } from "@/server/services/tasks";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/field";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { PRIORITY, type PriorityKey } from "@/config/labels";
 import { describeRRule } from "@/lib/recurrence";
 import { formatMinutes } from "@/lib/dates";
+import { useEventEditor } from "@/components/calendar/event-editor";
 import { RECURRENCE_PRESETS } from "./recurrence";
 import { describeActivity } from "@/lib/activity";
 import {
@@ -61,6 +62,7 @@ const ESTIMATES = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
 
 function TaskForm({ task, defaults, onDone }: { task?: EditableTask; defaults?: Defaults; onDone: () => void }) {
   const init = { ...defaults, ...task };
+  const events = useEventEditor();
   const [options, setOptions] = useState<Options | null>(null);
   const [history, setHistory] = useState<{ action: string; createdAt: Date; changes: Record<string, unknown> | null }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +184,20 @@ function TaskForm({ task, defaults, onDone }: { task?: EditableTask; defaults?: 
           </Select>
         </Field>
       </div>
+
+      {task && (task.status === "todo" || task.status === "in_progress") && (
+        <Button
+          type="button"
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            onDone();
+            events.newEvent({ kind: "time_block", taskId: task.id });
+          }}
+        >
+          <CalendarPlus /> Réserver un créneau
+        </Button>
+      )}
 
       {task && (
         <div>

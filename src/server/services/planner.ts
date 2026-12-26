@@ -1,7 +1,8 @@
-import { and, eq, gte, inArray, isNull, lt, notInArray, or } from "drizzle-orm";
-import { events, projects, tasks } from "../db/schema";
+import { and, eq, gte, isNull, lt, notInArray, or } from "drizzle-orm";
+import { projects, tasks } from "../db/schema";
 import type { Ctx } from "../context";
 import { addDays, dayIn, diffDays, startOfDayUtc, type DateStr } from "@/lib/dates";
+import { listEventsBetween } from "./events";
 import { getPreferences } from "./preferences";
 import { rescheduleTask } from "./tasks";
 import { logActivity } from "./activity";
@@ -113,31 +114,18 @@ export async function buildPlan(ctx: Ctx, opts: { days?: number; today?: DateStr
     .leftJoin(projects, eq(projects.id, tasks.projectId))
     .where(and(open, or(isNull(tasks.scheduledDate), lt(tasks.scheduledDate, today))));
 
+  const evRows = (await listEventsBetween(ctx, startOfDayUtc(today, ctx.tz), startOfDayUtc(end, ctx.tz))).filter((e) => !e.allDay && e.kind !== "deadline");
+  const busy: Record<string, number> = {};
+  for (const e of evRows) busy[e.day] = (busy[e.day] ?? 0) + Math.round((e.endAt.getTime() - e.startAt.getTime()) / 60000);
+
+  // Une tâche qui a déjà son créneau ce jour-là est comptée avec les événements, pas deux fois
+  const blocked = new Set(evRows.filter((e) => e.kind === "time_block" && e.taskId).map((e) => `${e.taskId}:${e.day}`));
   const fixedRows = await ctx.db
-    .select({ date: tasks.scheduledDate, estimate: tasks.estimateMinutes })
+    .select({ id: tasks.id, date: tasks.scheduledDate, estimate: tasks.estimateMinutes })
     .from(tasks)
     .where(and(open, gte(tasks.scheduledDate, today), lt(tasks.scheduledDate, end)));
   const fixed: Record<string, number> = {};
-  for (const r of fixedRows) fixed[r.date!] = (fixed[r.date!] ?? 0) + (r.estimate ?? DEFAULT_ESTIMATE);
-
-  const evRows = await ctx.db
-    .select({ startAt: events.startAt, endAt: events.endAt })
-    .from(events)
-    .where(
-      and(
-        eq(events.userId, ctx.userId),
-        isNull(events.deletedAt),
-        eq(events.allDay, false),
-        inArray(events.kind, ["appointment", "time_block"]),
-        gte(events.endAt, startOfDayUtc(today, ctx.tz)),
-        lt(events.startAt, startOfDayUtc(end, ctx.tz)),
-      ),
-    );
-  const busy: Record<string, number> = {};
-  for (const e of evRows) {
-    const d = dayIn(ctx.tz, e.startAt);
-    busy[d] = (busy[d] ?? 0) + Math.round((e.endAt.getTime() - e.startAt.getTime()) / 60000);
-  }
+  for (const r of fixedRows) if (!blocked.has(`${r.id}:${r.date}`)) fixed[r.date!] = (fixed[r.date!] ?? 0) + (r.estimate ?? DEFAULT_ESTIMATE);
 
   const plan = computePlan({ today, days: n, capacity: prefs.dailyCapacityMinutes, tasks: candidates, busy, fixed });
   return { ...plan, capacity: prefs.dailyCapacityMinutes };

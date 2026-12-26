@@ -170,3 +170,59 @@ export const planningSchema = z.object({
 });
 export type PlanningInput = z.input<typeof planningSchema>;
 export const raciRoleEnum = z.enum(["R", "A", "C", "I"]);
+
+/* Calendrier. Les heures sont locales : le service les convertit selon le fuseau de l'utilisateur. */
+const timeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure attendue au format HH:MM");
+export const eventInputSchema = z
+  .object({
+    title: title("Le titre est obligatoire"),
+    description: longText,
+    location: shortText,
+    kind: z.enum(["appointment", "time_block", "deadline"]).default("appointment"),
+    allDay: z.boolean().default(false),
+    date: dateStr,
+    /** Dernier jour, pour un événement sur la journée entière */
+    endDate: dateStr.nullish(),
+    startTime: timeStr.nullish(),
+    /** Plus tôt que le début : l'événement se termine le lendemain */
+    endTime: timeStr.nullish(),
+    recurrence: z.string().max(200).nullish(),
+    until: dateStr.nullish(),
+    projectId: z.uuid().nullish(),
+    taskId: z.uuid().nullish(),
+  })
+  .refine((e) => e.allDay || (e.startTime && e.endTime), { message: "Indique une heure de début et de fin" })
+  .refine((e) => e.allDay || e.startTime !== e.endTime, { message: "La fin doit être après le début" })
+  .refine((e) => !e.allDay || !e.endDate || e.endDate >= e.date, { message: "Le dernier jour doit être après le premier" })
+  .refine((e) => !e.recurrence || !e.until || e.until >= e.date, { message: "La répétition se termine avant la première date" });
+export type EventInput = z.input<typeof eventInputSchema>;
+
+/* Objectifs et habitudes */
+export const goalCreateSchema = z.object({
+  title: title("Le titre est obligatoire"),
+  description: longText,
+  horizon: z.enum(["short", "medium", "long"]).default("medium"),
+  status: z.enum(["active", "achieved", "abandoned"]).default("active"),
+  dueDate: dateStr.nullish(),
+  projectId: z.uuid().nullish(),
+});
+export type GoalCreateInput = z.input<typeof goalCreateSchema>;
+export const goalUpdateSchema = patchOf(goalCreateSchema);
+export type GoalUpdateInput = z.input<typeof goalUpdateSchema>;
+
+export const goalStepCreateSchema = z.object({ title: title("Décris l'étape"), dueDate: dateStr.nullish(), done: z.boolean().default(false) });
+export type GoalStepInput = z.input<typeof goalStepCreateSchema>;
+export const goalStepUpdateSchema = patchOf(goalStepCreateSchema);
+export type GoalStepUpdateInput = z.input<typeof goalStepUpdateSchema>;
+
+export const habitInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "Le nom est obligatoire").max(100),
+    icon: z.string().max(40).default("circle"),
+    frequency: z.enum(["daily", "weekly", "monthly"]).default("daily"),
+    /** Nombre de jours visés par semaine ou par mois (toujours 1 pour une habitude quotidienne) */
+    target: z.number("Objectif invalide").int("Objectif invalide").min(1, "Au moins une fois").max(31).default(1),
+  })
+  .refine((h) => h.frequency !== "weekly" || h.target <= 7, { message: "7 fois par semaine au maximum" })
+  .transform((h) => (h.frequency === "daily" ? { ...h, target: 1 } : h));
+export type HabitInput = z.input<typeof habitInputSchema>;

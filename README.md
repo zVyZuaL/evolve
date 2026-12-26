@@ -54,6 +54,9 @@ Règles : l'interface, l'API et (plus tard) l'assistant IA passent tous par `ser
 - `services/project-items.ts` : registres (jalons, risques, budget, parties prenantes, temps, journal). Ajouter un registre revient à ajouter une table et un schéma de validation.
 - `services/project-planning.ts` : dépendances, recalage et RACI ; les calculs purs sont dans `lib/planning.ts`.
 - `services/pilotage.ts` : charte, santé, portefeuille et rapport ; les règles de calcul sont dans `lib/pilotage.ts`.
+- `services/events.ts` et `services/calendar.ts` : événements et contenu du calendrier. Les séries suivent le format de Google Calendar (RRULE + EXDATE) et sont dépliées à la lecture ; l'heure locale est conservée aux changements d'heure.
+- `services/goals.ts` et `services/habits.ts` : objectifs, étapes et habitudes ; les séries et la régularité sont calculées dans `lib/habits.ts`.
+- API : `/events`, `/goals`, `/goals/:id/steps`, `/goal-steps/:id` et `/habits`.
 - API : `/projects/:id/{milestones,risks,budget-items,stakeholders,time-entries,logs,planning,report}` et `/portfolio`. Les montants sont en centimes.
 
 ## Raccourcis
@@ -73,7 +76,7 @@ Règles : l'interface, l'API et (plus tard) l'assistant IA passent tous par `ser
 3. ✅ Dashboard (+ base de données, authentification, API v1)
 4. ✅ Projects et Tasks (Kanban, liste, calendrier, chronologie, planification intelligente)
    - ✅ Outils de gestion de projet : cadrage et SWOT, Gantt avec dépendances, jalons et chemin critique, risques, budget, parties prenantes et RACI, temps passé, journal, rapport d'avancement, portefeuille
-5. ⏳ Goals et Calendar
+5. ✅ Goals et Calendar (objectifs et étapes, habitudes avec séries et régularité, vues jour/semaine/mois, créneaux réservés, événements répétés)
 6. Notes
 7. Assistant IA
 8. Tests complets
