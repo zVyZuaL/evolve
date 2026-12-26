@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
-import { goals, projects, tasks } from "../db/schema";
+import { goals, milestones, projects, tasks } from "../db/schema";
 import type { Ctx } from "../context";
 import { addDays, dayIn, startOfDayUtc, startOfWeek, type DateStr } from "@/lib/dates";
 import { priorityOrder, taskColumns, type TaskWithProject } from "./tasks";
@@ -10,7 +10,7 @@ import { listEventsBetween } from "./events";
 import { listNotes } from "./notes";
 
 export type Deadline = {
-  type: "task" | "project" | "goal";
+  type: "task" | "project" | "goal" | "milestone";
   id: string;
   title: string;
   date: DateStr;
@@ -108,9 +108,16 @@ export async function getDashboard(ctx: Ctx, opts: { weekStartsOn?: number; now?
     .from(goals)
     .where(and(eq(goals.userId, ctx.userId), isNull(goals.deletedAt), eq(goals.status, "active"), isNotNull(goals.dueDate), lte(goals.dueDate, addDays(today, 30))));
 
+  const milestoneDeadlines = await ctx.db
+    .select({ id: milestones.id, title: milestones.title, date: milestones.dueDate, projectName: projects.name })
+    .from(milestones)
+    .innerJoin(projects, and(eq(projects.id, milestones.projectId), isNull(projects.deletedAt), ne(projects.status, "done")))
+    .where(and(eq(milestones.userId, ctx.userId), isNull(milestones.deletedAt), eq(milestones.done, false), lte(milestones.dueDate, horizon)));
+
   const deadlines: Deadline[] = [
     ...taskDeadlines.map((t) => ({ type: "task" as const, ...t, date: t.date!, overdue: t.date! < today })),
     ...projectDeadlines.map((p) => ({ type: "project" as const, ...p, date: p.date!, overdue: p.date! < today })),
+    ...milestoneDeadlines.map((m) => ({ type: "milestone" as const, ...m, overdue: m.date < today })),
     ...goalDeadlines.map((g) => ({ type: "goal" as const, ...g, date: g.date!, overdue: g.date! < today })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 

@@ -23,3 +23,34 @@ export const PROJECT_STATUS = {
 } as const;
 
 export const GOAL_HORIZON = { short: "Court terme", medium: "Moyen terme", long: "Long terme" } as const;
+
+export const RISK_STATUS = { open: "Ouvert", mitigating: "En traitement", occurred: "Survenu", closed: "Clos" } as const;
+
+export const RISK_LEVEL = {
+  low: { label: "Faible", tone: "success" },
+  medium: { label: "Modéré", tone: "info" },
+  high: { label: "Élevé", tone: "warning" },
+  critical: { label: "Critique", tone: "danger" },
+} as const;
+
+export const BUDGET_KIND = { expense: "Dépense", income: "Recette" } as const;
+
+export const PROJECT_LOG_KIND = {
+  decision: { label: "Décision", tone: "accent" },
+  issue: { label: "Problème", tone: "danger" },
+  change: { label: "Changement", tone: "warning" },
+  lesson: { label: "Leçon apprise", tone: "success" },
+} as const;
+
+export const RACI_ROLE = {
+  R: { label: "Réalise", tone: "accent" },
+  A: { label: "Approuve", tone: "warning" },
+  C: { label: "Consulté", tone: "info" },
+  I: { label: "Informé", tone: "neutral" },
+} as const;
+
+export const HEALTH = {
+  good: { label: "Bonne voie", tone: "success" },
+  watch: { label: "À surveiller", tone: "warning" },
+  critical: { label: "En difficulté", tone: "danger" },
+} as const;

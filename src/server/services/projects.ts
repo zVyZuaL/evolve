@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { activityLog, notes, projects, tasks } from "../db/schema";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { activityLog, budgetItems, milestones, notes, projectLogs, projectRisks, projects, stakeholders, tasks } from "../db/schema";
 import { NotFoundError, type Ctx } from "../context";
 import { logActivity } from "./activity";
 import { projectCreateSchema, projectUpdateSchema, type ProjectCreateInput, type ProjectUpdateInput } from "../validation";
@@ -111,26 +111,25 @@ export async function restoreProject(ctx: Ctx, id: string): Promise<void> {
 
 export type ActivityEntry = typeof activityLog.$inferSelect & { label: string | null };
 
-/** Historique du projet et de ses tâches, du plus récent au plus ancien. */
+/** Historique du projet, de ses tâches et de ses registres, du plus récent au plus ancien. */
 export async function getProjectActivity(ctx: Ctx, id: string, limit = 50): Promise<ActivityEntry[]> {
   await assertOwn(ctx, id);
-  const taskRows = await ctx.db.select({ id: tasks.id, title: tasks.title }).from(tasks).where(eq(tasks.projectId, id));
-  const titles = new Map(taskRows.map((t) => [t.id, t.title]));
+  const sources = await Promise.all([
+    ctx.db.select({ id: tasks.id, label: tasks.title }).from(tasks).where(eq(tasks.projectId, id)),
+    ctx.db.select({ id: milestones.id, label: milestones.title }).from(milestones).where(eq(milestones.projectId, id)),
+    ctx.db.select({ id: projectRisks.id, label: projectRisks.title }).from(projectRisks).where(eq(projectRisks.projectId, id)),
+    ctx.db.select({ id: budgetItems.id, label: budgetItems.label }).from(budgetItems).where(eq(budgetItems.projectId, id)),
+    ctx.db.select({ id: stakeholders.id, label: stakeholders.name }).from(stakeholders).where(eq(stakeholders.projectId, id)),
+    ctx.db.select({ id: projectLogs.id, label: projectLogs.title }).from(projectLogs).where(eq(projectLogs.projectId, id)),
+  ]);
+  const labels = new Map(sources.flat().map((r) => [r.id, r.label]));
   const rows = await ctx.db
     .select()
     .from(activityLog)
-    .where(
-      and(
-        eq(activityLog.userId, ctx.userId),
-        or(
-          and(eq(activityLog.entityType, "project"), eq(activityLog.entityId, id)),
-          taskRows.length ? and(eq(activityLog.entityType, "task"), inArray(activityLog.entityId, taskRows.map((t) => t.id))) : sql`false`,
-        ),
-      ),
-    )
+    .where(and(eq(activityLog.userId, ctx.userId), inArray(activityLog.entityId, [id, ...labels.keys()])))
     .orderBy(desc(activityLog.createdAt))
     .limit(limit);
-  return rows.map((r) => ({ ...r, label: r.entityType === "task" ? titles.get(r.entityId) ?? null : null }));
+  return rows.map((r) => ({ ...r, label: labels.get(r.entityId) ?? null }));
 }
 
 export async function listProjectNotes(ctx: Ctx, id: string) {

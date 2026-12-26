@@ -51,4 +51,18 @@ describe("API v1", () => {
     const h = await (await call("/habits")).json();
     expect(h.data.length).toBe(6);
   });
+
+  it("expose les outils de pilotage d'un projet", async () => {
+    const [p] = (await (await call("/projects")).json()).data;
+    const created = await call(`/projects/${p.id}/risks`, { method: "POST", body: JSON.stringify({ title: "Retard", probability: 4 }) });
+    expect(created.status).toBe(201);
+    const { data: r } = await created.json();
+    const patched = await (await call(`/risks/${r.id}`, { method: "PATCH", body: JSON.stringify({ impact: 5 }) })).json();
+    expect(patched.data).toMatchObject({ probability: 4, impact: 5 });
+    expect((await (await call(`/projects/${p.id}/risks`)).json()).data).toHaveLength(1);
+    expect((await call(`/risks/${r.id}`, { method: "DELETE" })).status).toBe(204);
+    expect((await call(`/projects/${p.id}/planning`)).status).toBe(200);
+    expect((await call("/projects/pas-un-id/planning")).status).toBe(400);
+    expect((await (await call("/portfolio")).json()).data).toHaveLength(5);
+  });
 });

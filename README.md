@@ -49,6 +49,13 @@ e2e/                   tests navigateur
 
 Règles : l'interface, l'API et (plus tard) l'assistant IA passent tous par `server/services`. Chaque modification est historisée dans `activity_log`, les suppressions sont réversibles (`deleted_at`).
 
+### Pilotage de projet
+
+- `services/project-items.ts` : registres (jalons, risques, budget, parties prenantes, temps, journal). Ajouter un registre revient à ajouter une table et un schéma de validation.
+- `services/project-planning.ts` : dépendances, recalage et RACI ; les calculs purs sont dans `lib/planning.ts`.
+- `services/pilotage.ts` : charte, santé, portefeuille et rapport ; les règles de calcul sont dans `lib/pilotage.ts`.
+- API : `/projects/:id/{milestones,risks,budget-items,stakeholders,time-entries,logs,planning,report}` et `/portfolio`. Les montants sont en centimes.
+
 ## Raccourcis
 
 | Raccourci | Action |
@@ -65,6 +72,7 @@ Règles : l'interface, l'API et (plus tard) l'assistant IA passent tous par `ser
 2. ✅ Design général (design system, navigation, responsive)
 3. ✅ Dashboard (+ base de données, authentification, API v1)
 4. ✅ Projects et Tasks (Kanban, liste, calendrier, chronologie, planification intelligente)
+   - ✅ Outils de gestion de projet : cadrage et SWOT, Gantt avec dépendances, jalons et chemin critique, risques, budget, parties prenantes et RACI, temps passé, journal, rapport d'avancement, portefeuille
 5. ⏳ Goals et Calendar
 6. Notes
 7. Assistant IA

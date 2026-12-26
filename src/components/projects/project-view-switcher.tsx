@@ -1,28 +1,14 @@
 "use client";
 
-import { useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, Columns3, GanttChart, List } from "lucide-react";
+import { CalendarDays, Columns3, GanttChart, HeartPulse, List } from "lucide-react";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Segmented } from "@/components/ui/segmented";
 import { PROJECT_CATEGORY } from "@/config/labels";
 
-export type ProjectView = "kanban" | "list" | "calendar" | "timeline";
+export type ProjectView = "kanban" | "list" | "calendar" | "timeline" | "portfolio";
 
 export function ProjectViewSwitcher() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [, start] = useTransition();
-  const set = (patch: Record<string, string | null>) => {
-    // Toujours partir de l'URL actuelle : évite d'écraser un changement encore en cours
-    const next = new URLSearchParams(window.location.search);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    start(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false }));
-  };
-  return (
+  const { params, set } = useUrlFilters();  return (
     <div className="flex flex-wrap items-center gap-2">
       <Segmented<ProjectView>
         label="Vue des projets"
@@ -33,6 +19,7 @@ export function ProjectViewSwitcher() {
           { value: "list", label: "Liste", icon: List },
           { value: "calendar", label: "Calendrier", icon: CalendarDays },
           { value: "timeline", label: "Chronologie", icon: GanttChart },
+          { value: "portfolio", label: "Portefeuille", icon: HeartPulse },
         ]}
       />
       <select

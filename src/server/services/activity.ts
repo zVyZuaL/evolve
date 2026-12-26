@@ -1,7 +1,8 @@
 import { activityLog } from "../db/schema";
 import type { Ctx } from "../context";
+import type { ProjectItemKind } from "../validation";
 
-export type EntityType = "project" | "task" | "goal" | "habit" | "event" | "note";
+export type EntityType = "project" | "task" | "goal" | "habit" | "event" | "note" | ProjectItemKind;
 
 /** Historique des modifications : chaque mutation d'un service passe par ici. */
 export async function logActivity(
